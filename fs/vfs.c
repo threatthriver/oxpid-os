@@ -200,6 +200,34 @@ void vfs_list(const char *dir_path) {
     }
 }
 
+int vfs_list_to_buf(const char *dir_path, char *out, size_t max_len) {
+    struct vfs_node *dir = find_node(dir_path);
+    size_t pos = 0;
+    if (max_len == 0) {
+        return 0;
+    }
+    out[0] = '\0';
+    if (dir == NULL || dir->type != VFS_DIR) {
+        return -1;
+    }
+    for (size_t i = 0; i < VFS_MAX_NODES; i++) {
+        if (g_nodes[i].used && parent_matches(g_nodes[i].path, dir_path)) {
+            const char *s = g_nodes[i].name;
+            while (*s && pos + 3 < max_len) {
+                out[pos++] = *s++;
+            }
+            if (g_nodes[i].type == VFS_DIR && pos + 2 < max_len) {
+                out[pos++] = '/';
+            }
+            if (pos + 2 < max_len) {
+                out[pos++] = '\n';
+            }
+        }
+    }
+    out[pos] = '\0';
+    return (int)pos;
+}
+
 /* Persist all non-dynamic (regular file & directory) VFS nodes */
 struct vfs_disk_entry {
     char          name[VFS_NAME_MAX];

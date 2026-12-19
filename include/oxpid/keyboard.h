@@ -5,5 +5,6 @@
 
 void keyboard_init(void);
 char keyboard_getchar(void);
+bool keyboard_try_getchar(char *out);
 
 #endif /* OXPID_KEYBOARD_H */

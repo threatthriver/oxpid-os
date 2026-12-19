@@ -63,15 +63,24 @@ void keyboard_init(void) {
     irq_install_handler(1, kbd_irq);
 }
 
+bool keyboard_try_getchar(char *out) {
+    if (g_head != g_tail) {
+        *out = g_buf[g_tail];
+        g_tail = (g_tail + 1) % KBD_BUF_SIZE;
+        return true;
+    }
+    if (serial_has_char()) {
+        *out = serial_getc();
+        return true;
+    }
+    return false;
+}
+
 char keyboard_getchar(void) {
+    char c;
     for (;;) {
-        if (g_head != g_tail) {
-            char c = g_buf[g_tail];
-            g_tail = (g_tail + 1) % KBD_BUF_SIZE;
+        if (keyboard_try_getchar(&c)) {
             return c;
-        }
-        if (serial_has_char()) {
-            return serial_getc();
         }
         __asm__ volatile ("hlt");
     }

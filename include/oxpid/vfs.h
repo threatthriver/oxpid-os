@@ -34,6 +34,7 @@ bool vfs_is_dir(const char *path);
 int  vfs_read(const char *path, char *out_buf, size_t max_len);
 bool vfs_remove(const char *path);
 void vfs_list(const char *dir_path);
+int  vfs_list_to_buf(const char *dir_path, char *out, size_t max_len);
 
 /* Generic persistence hooks for OXPIDFS */
 uint32_t vfs_export_snapshot(uint8_t *buf, uint32_t max_len);
