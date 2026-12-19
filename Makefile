@@ -1,46 +1,55 @@
-# OXPID OS - Bare-metal x86 Kernel Makefile
-#
-# Required tools on macOS (via Homebrew):
-#   brew install nasm i686-elf-gcc i686-elf-binutils qemu
-# Optional (for bootable ISO):
-#   brew install i686-elf-grub xorriso
+# OXPID OS v1.0.0 - From-Scratch 32-bit x86 Kernel Makefile
 
-NASM    := nasm
-CC      := i686-elf-gcc
-LD      := i686-elf-ld
-QEMU    := qemu-system-i386
+NASM := nasm
+CC   := i686-elf-gcc
+LD   := i686-elf-ld
+QEMU := qemu-system-i386
 
 CFLAGS  := -std=gnu99 -ffreestanding -fno-builtin -fno-stack-protector \
-           -nostdlib -Wall -Wextra -O2 -Iinclude -Ikernel
-LDFLAGS := -T linker.ld -nostdlib
+           -nostdlib -Wall -Wextra -Werror -O2 -Iinclude
+LDFLAGS := -T arch/x86/linker.ld -nostdlib
 
-ASM_SRCS := boot/boot.asm boot/isr.asm
-C_SRCS   := kernel/kernel.c \
-            kernel/gdt.c \
-            kernel/idt.c \
-            kernel/pmm.c \
-            kernel/heap.c \
-            kernel/rtc.c \
-            kernel/ata.c \
-            kernel/bitfs.c \
-            kernel/vga.c \
-            kernel/keyboard.c \
-            kernel/timer.c \
-            kernel/string.c \
-            kernel/biz_store.c \
-            kernel/shell.c
+ASM_SRCS := arch/x86/boot.asm \
+            arch/x86/interrupts.asm \
+            arch/x86/switch.asm
 
-BUILD_DIR := build
-ASM_OBJS  := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SRCS))
-C_OBJS    := $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_SRCS))
-OBJS      := $(ASM_OBJS) $(C_OBJS)
+C_SRCS   := arch/x86/gdt.c \
+            arch/x86/idt.c \
+            arch/x86/cpuid.c \
+            mm/pmm.c \
+            mm/paging.c \
+            mm/heap.c \
+            fs/vfs.c \
+            fs/procfs.c \
+            fs/diskfs.c \
+            shell/sh.c \
+            lib/string.c \
+            drivers/serial.c \
+            drivers/vga.c \
+            drivers/timer.c \
+            drivers/keyboard.c \
+            drivers/rtc.c \
+            drivers/ata.c \
+            drivers/mouse.c \
+            drivers/vbe.c \
+            gui/desktop.c \
+            kernel/kprintf.c \
+            kernel/log.c \
+            kernel/syscall.c \
+            kernel/sched.c \
+            kernel/biz.c \
+            kernel/main.c
 
-KERNEL_BIN := $(BUILD_DIR)/oxpid-os.bin
-ISO_FILE   := $(BUILD_DIR)/oxpid-os.iso
+BUILD_DIR  := build
+ASM_OBJS   := $(patsubst %.asm,$(BUILD_DIR)/%.o,$(ASM_SRCS))
+C_OBJS     := $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_SRCS))
+OBJS       := $(ASM_OBJS) $(C_OBJS)
+KERNEL_BIN := $(BUILD_DIR)/oxpid-kernel.elf
+DISK_IMG   := $(BUILD_DIR)/oxpid-disk.img
 
-.PHONY: all run iso clean check-c
+.PHONY: all disk run run-serial test clean
 
-all: $(KERNEL_BIN)
+all: $(KERNEL_BIN) $(DISK_IMG)
 
 $(BUILD_DIR)/%.o: %.asm
 	@mkdir -p $(dir $@)
@@ -50,28 +59,28 @@ $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(KERNEL_BIN): $(OBJS) linker.ld
-	@mkdir -p $(BUILD_DIR)
+$(KERNEL_BIN): $(OBJS) arch/x86/linker.ld
+	@mkdir -p $(dir $@)
 	$(LD) $(LDFLAGS) -o $@ $(OBJS)
 	@echo "Built $(KERNEL_BIN)"
 
-# Direct boot in QEMU using Multiboot kernel loader
-run: $(KERNEL_BIN)
-	$(QEMU) -kernel $(KERNEL_BIN) -m 64M
+$(DISK_IMG):
+	@mkdir -p $(BUILD_DIR)
+	@if [ ! -f $(DISK_IMG) ]; then dd if=/dev/zero of=$(DISK_IMG) bs=1024 count=1024 status=none; fi
+	@echo "Ready $(DISK_IMG)"
 
-# Build bootable GRUB ISO
-iso: $(KERNEL_BIN)
-	@mkdir -p $(BUILD_DIR)/iso/boot/grub
-	cp $(KERNEL_BIN) $(BUILD_DIR)/iso/boot/oxpid-os.bin
-	printf 'set timeout=0\nset default=0\nmenuentry "OXPID OS (Indian SMB Edition)" {\n\tmultiboot /boot/oxpid-os.bin\n}\n' > $(BUILD_DIR)/iso/boot/grub/grub.cfg
-	grub-mkrescue -o $(ISO_FILE) $(BUILD_DIR)/iso
-	@echo "Built $(ISO_FILE)"
+disk: $(DISK_IMG)
 
-# Syntax/type check all C kernel files with host clang (works without cross-compiler)
-check-c:
-	clang -std=gnu99 -ffreestanding -fno-builtin -fno-stack-protector -Wall -Wextra \
-	      -fsyntax-only -Iinclude -Ikernel $(C_SRCS)
-	@echo "All C kernel files passed syntax & warning checks."
+run: all
+	$(QEMU) -kernel $(KERNEL_BIN) -drive file=$(DISK_IMG),format=raw,index=0,media=disk \
+	        -display cocoa,zoom-to-fit=on -full-screen -serial stdio -m 64M
+
+run-serial: all
+	$(QEMU) -kernel $(KERNEL_BIN) -drive file=$(DISK_IMG),format=raw,index=0,media=disk \
+	        -display none -serial stdio -m 64M
+
+test: all
+	python3 tests/qemu_test.py
 
 clean:
 	rm -rf $(BUILD_DIR)

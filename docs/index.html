@@ -532,7 +532,7 @@
 </head>
 <body>
   <div class="announce">
-    OXPID OS v0.2 is now available — bare-metal x86 kernel with BitFS persistence and IST hardware clock.
+    OXPID OS v1.0.0 is live — Linux-style kernel + int 0x80 syscalls + Windows 11-inspired 1024&times;768 desktop. 26/26 QEMU tests passing.
     <a href="#get-started">Get started &rsaquo;</a>
   </div>
 
@@ -562,10 +562,10 @@
     <section class="hero" id="overview">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow">Open-Source Operating System &bull; v0.2</div>
-          <h1>A lightweight, bare-metal OS built for Indian businesses.</h1>
+          <div class="eyebrow">Open-Source Operating System &bull; v1.0.0</div>
+          <h1>Linux-style kernel engineering. Windows 11-inspired desktop.</h1>
           <p>
-            OXPID OS is a 32-bit x86 kernel engineered from scratch in NASM Assembly and freestanding C. No libc, no Linux dependency — just fast, deterministic software with native GST billing, inventory alerts, IST timekeeping, and raw-disk persistence.
+            OXPID OS is a 32-bit x86 operating system built completely from scratch in NASM Assembly and freestanding C99 — featuring real paging, multitasking, VFS &amp; /proc, int 0x80 syscalls, ATA/OXPIDFS persistence, a 1024&times;768 graphical desktop, and native Indian SMB tools.
           </p>
           <div class="hero-actions">
             <a class="btn primary" href="#get-started">Download &amp; Build</a>
@@ -606,20 +606,20 @@ SGST (9%)   : Rs. 900
     <div class="stats">
       <div class="container stats-grid">
         <div class="stat-item">
-          <div class="stat-val">~29 KB</div>
-          <div class="stat-lbl">Compiled bare-metal kernel binary</div>
+          <div class="stat-val">26 / 26</div>
+          <div class="stat-lbl">Automated QEMU end-to-end tests passing</div>
         </div>
         <div class="stat-item">
-          <div class="stat-val">0</div>
-          <div class="stat-lbl">External runtime or libc dependencies</div>
+          <div class="stat-val">1024&times;768</div>
+          <div class="stat-lbl">32-bit VBE desktop with PS/2 mouse</div>
         </div>
         <div class="stat-item">
-          <div class="stat-val">100 Hz</div>
-          <div class="stat-lbl">Deterministic PIT hardware timer</div>
+          <div class="stat-val">int 0x80</div>
+          <div class="stat-lbl">Linux i386-style syscall interface</div>
         </div>
         <div class="stat-item">
           <div class="stat-val">IST +05:30</div>
-          <div class="stat-lbl">Built-in CMOS RTC timezone conversion</div>
+          <div class="stat-lbl">Hardware CMOS RTC timezone support</div>
         </div>
       </div>
     </div>
