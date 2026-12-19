@@ -4,8 +4,10 @@
 /* Page Directory / Page Table flags */
 #define PDE_PRESENT  (1u << 0)
 #define PDE_WRITABLE (1u << 1)
+#define PDE_USER     (1u << 2)
 #define PTE_PRESENT  (1u << 0)
 #define PTE_WRITABLE (1u << 1)
+#define PTE_USER     (1u << 2)
 
 /*
  * Identity-map the first 16 MiB (4 page tables x 1024 pages x 4 KiB).
@@ -37,6 +39,19 @@ void paging_map_mmio(uint32_t phys_addr, uint32_t size_bytes) {
     }
 
     /* Flush TLB */
+    __asm__ volatile ("mov %%cr3, %%eax; mov %%eax, %%cr3" : : : "eax", "memory");
+}
+
+void paging_allow_user_range(uint32_t start_addr, uint32_t size_bytes) {
+    uint32_t end_addr = start_addr + size_bytes;
+    for (uint32_t addr = start_addr & ~0xFFFu; addr < end_addr; addr += PAGE_SIZE) {
+        uint32_t pde_idx = addr >> 22;
+        uint32_t pte_idx = (addr >> 12) & 0x3FFu;
+        if (pde_idx < IDENTITY_TABLES) {
+            g_page_dir[pde_idx] |= PDE_USER;
+            g_page_tables[pde_idx][pte_idx] |= PTE_USER;
+        }
+    }
     __asm__ volatile ("mov %%cr3, %%eax; mov %%eax, %%cr3" : : : "eax", "memory");
 }
 

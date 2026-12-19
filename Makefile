@@ -11,7 +11,8 @@ LDFLAGS := -T arch/x86/linker.ld -nostdlib
 
 ASM_SRCS := arch/x86/boot.asm \
             arch/x86/interrupts.asm \
-            arch/x86/switch.asm
+            arch/x86/switch.asm \
+            arch/x86/usermode.asm
 
 C_SRCS   := arch/x86/gdt.c \
             arch/x86/idt.c \
@@ -36,6 +37,7 @@ C_SRCS   := arch/x86/gdt.c \
             kernel/kprintf.c \
             kernel/log.c \
             kernel/syscall.c \
+            kernel/usermode.c \
             kernel/sched.c \
             kernel/main.c
 

@@ -45,7 +45,7 @@ void kernel_main(uint32_t multiboot_magic, uint32_t multiboot_info_addr) {
     syscall_init();
     pmm_init(mbi, (uint32_t)(uintptr_t)&_kernel_end);
     paging_init();
-    heap_init(0x00400000u, 1024u * 1024u);
+    heap_init(0x00800000u, 1024u * 1024u); /* 1 MiB heap @ 8 MiB (well above kernel + 3 MiB GUI backbuf) */
     sched_init();
     task_create("kworker/0", kworker_task);
     timer_init(100);

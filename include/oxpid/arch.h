@@ -13,6 +13,7 @@ struct int_frame {
 typedef void (*irq_handler_fn)(struct int_frame *frame);
 
 void gdt_init(void);
+void tss_set_kernel_stack(uint32_t stack_top);
 void idt_init(void);
 void irq_install_handler(uint8_t irq, irq_handler_fn handler);
 

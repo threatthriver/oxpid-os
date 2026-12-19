@@ -11,6 +11,8 @@
 #include <oxpid/diskfs.h>
 #include <oxpid/gui.h>
 
+extern void usermode_run_demo(void);
+
 #define MAX_ARGS 10
 
 static char g_cwd[64] = "/";
@@ -100,7 +102,7 @@ static void run_command(char *line) {
     if (strcmp(argv[0], "help") == 0) {
         kprintf("Files:  ls [dir]  cd <dir>  pwd  mkdir <dir>  cat <f>  wc <f>\n");
         kprintf("        touch <f>  write <f> <txt>  append <f> <txt>  rm <f>\n");
-        kprintf("System: uname [-a]  ps  free  uptime  date  dmesg  syscall\n");
+        kprintf("System: uname [-a]  ps  free  uptime  date  dmesg  syscall  ring3\n");
         kprintf("Disk:   sync  load\n");
         kprintf("UI/Pwr: gui  clear  echo ...  reboot  poweroff\n");
     } else if (strcmp(argv[0], "ls") == 0) {
@@ -227,6 +229,8 @@ static void run_command(char *line) {
         sys_call(SYS_write, 1, (uint32_t)(uintptr_t)msg, (uint32_t)strlen(msg));
         sys_call(SYS_uname, (uint32_t)(uintptr_t)ubuf, 0, 0);
         kprintf("[int 0x80] pid=%d uptime=%d uname=%s\n", pid, up, ubuf);
+    } else if (strcmp(argv[0], "ring3") == 0) {
+        usermode_run_demo();
     } else if (strcmp(argv[0], "sync") == 0) {
         if (diskfs_sync_all()) {
             kprintf("[ OK ] Synced VFS to ATA disk (OXPIDFS)\n");

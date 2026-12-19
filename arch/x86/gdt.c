@@ -72,3 +72,7 @@ void gdt_init(void) {
     gdt_flush((uint32_t)(uintptr_t)&gdtp);
     tss_flush();
 }
+
+void tss_set_kernel_stack(uint32_t stack_top) {
+    tss.esp0 = stack_top;
+}

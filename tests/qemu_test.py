@@ -98,6 +98,7 @@ def main():
         "ps",
         "date",
         "syscall",
+        "ring3",
         "mkdir /data",
         "write /data/note.txt hello oxpid",
         "append /data/note.txt second line",
@@ -124,6 +125,8 @@ def main():
     assert_contains("date IST", m1["date"], "IST")
     assert_contains("syscall write", m1["syscall"], "[int 0x80] SYS_write OK")
     assert_contains("syscall uname", m1["syscall"], "uname=OXPID oxpid 1.0.0-i686")
+    assert_contains("ring3 enter+write", m1["ring3"], "[Ring 3] Hello from unprivileged user mode via int 0x80!")
+    assert_contains("ring3 clean exit", m1["ring3"], "[Ring 0] Returned cleanly from Ring 3 (exit=0)")
     assert_contains("cat written file", m1["cat /data/note.txt"], "hello oxpid")
     assert_contains("cat appended line", m1["cat /data/note.txt"], "second line")
     assert_contains("wc", m1["wc /data/note.txt"], "2 4 ")
@@ -139,7 +142,7 @@ def main():
     assert_contains("dmesg ring buffer", m2["dmesg"], "Booting OXPID 1.0.0-i686")
 
     TEST_DISK.unlink(missing_ok=True)
-    print("\nALL OXPID OS v1.0 BASE OS TESTS PASSED!")
+    print("\nALL OXPID OS v1.2 BASE OS TESTS PASSED!")
 
 
 if __name__ == "__main__":

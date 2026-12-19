@@ -337,7 +337,7 @@ static void draw_win_content(const struct gui_win *w, int32_t mx, int32_t my) {
 
         draw_text(cx, cy + 140, "Kernel Heap:", 0x64748Bu, 1);
         draw_uint(cx + 104, cy + 140, (uint32_t)(heap_total_bytes() / 1024u), 0x0F172Au, 1);
-        draw_text(cx + 148, cy + 140, "KiB (@ 0x400000)", 0x475569u, 1);
+        draw_text(cx + 148, cy + 140, "KiB (@ 0x800000)", 0x475569u, 1);
         draw_text(cx, cy + 164, "Syscalls:", 0x64748Bu, 1);
         draw_text(cx + 104, cy + 164, "int 0x80 (Linux i386 ABI)", 0x0F172Au, 1);
         draw_text(cx, cy + 188, "Storage:", 0x64748Bu, 1);

@@ -5,6 +5,7 @@
 #include <oxpid/string.h>
 
 extern void isr128(void);
+extern bool usermode_handle_exit(int32_t code);
 
 int32_t sys_call(uint32_t num, uint32_t a1, uint32_t a2, uint32_t a3) {
     int32_t ret;
@@ -21,6 +22,9 @@ void syscall_dispatch(struct int_frame *frame) {
 
     switch (num) {
         case SYS_exit:
+            if (usermode_handle_exit((int32_t)frame->ebx)) {
+                return;
+            }
             kprintf("[syscall] exit(%d) from pid %u\n", (int32_t)frame->ebx, sched_current_pid());
             ret = 0;
             break;
