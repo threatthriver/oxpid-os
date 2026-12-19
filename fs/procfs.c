@@ -142,7 +142,7 @@ void rootfs_init(void) {
                "PRETTY_NAME=\"OXPID OS 1.0.0\"\n");
     vfs_create("/etc/motd",
                "Welcome to OXPID OS 1.0.0 (i686 bare-metal)\n"
-               "Type 'help' for Unix + SMB commands.\n");
+               "Type 'help' for shell commands or 'gui' for the desktop.\n");
 
     vfs_register_proc("/proc/version",     proc_version);
     vfs_register_proc("/proc/meminfo",     proc_meminfo);

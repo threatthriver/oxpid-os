@@ -39,7 +39,7 @@ struct gui_win {
 static struct gui_win g_wins[4] = {
     { "System - About OXPID OS",   80,  70, 440, 320, true,  false, 0, 0, 0 },
     { "File Explorer - /",        280, 140, 420, 300, true,  false, 0, 0, 1 },
-    { "GST Billing & Summary",    500, 220, 420, 280, false, false, 0, 0, 2 },
+    { "Task Manager - Processes", 500, 220, 420, 280, false, false, 0, 0, 2 },
     { "Terminal - dmesg",         140, 260, 560, 320, false, false, 0, 0, 3 }
 };
 
@@ -241,16 +241,16 @@ static void draw_win_content(const struct gui_win *w) {
             draw_text(cx + 4, cy + 188, buf, 0x334155u, 1);
         }
     } else if (w->id == 2) {
-        /* GST Billing Summary */
-        draw_text(cx, cy, "GST Quick Reference (INR)", 0x0F172Au, 2);
-        fill_round_rect(cx, cy + 32, 380, 68, 6, 0xF0FDF4u, 255);
-        draw_text(cx + 12, cy + 44, "Sample: Rs. 10,000 @ 18% GST", 0x166534u, 1);
-        draw_text(cx + 12, cy + 62, "CGST (9%): Rs. 900   SGST (9%): Rs. 900", 0x15803Du, 1);
-        draw_text(cx + 12, cy + 80, "Grand Total: Rs. 11,800", 0x14532Du, 1);
-        draw_text(cx, cy + 124, "Use shell for full ledger:", 0x64748Bu, 1);
-        draw_text(cx, cy + 144, "  inv list | inv add <n> <q> <p>", 0x334155u, 1);
-        draw_text(cx, cy + 162, "  bill <party> <amt> <gst%>", 0x334155u, 1);
-        draw_text(cx, cy + 180, "  sync (saves to ATA disk)", 0x334155u, 1);
+        /* Task Manager / System Status */
+        draw_text(cx, cy, "Kernel Tasks & Health", 0x0F172Au, 2);
+        fill_round_rect(cx, cy + 32, 380, 88, 6, 0xF1F5F9u, 255);
+        draw_text(cx + 12, cy + 44, "PID 0   R (running)   swapper/0", 0x0F172Au, 1);
+        draw_text(cx + 12, cy + 64, "PID 1   S (sleeping)  kworker/0", 0x334155u, 1);
+        draw_text(cx + 12, cy + 84, "Timer: 100 Hz PIT   Syscalls: int 0x80", 0x0067B8u, 1);
+        draw_text(cx, cy + 140, "Uptime (seconds):", 0x64748Bu, 1);
+        draw_uint(cx + 148, cy + 140, timer_seconds(), 0x0F172Au, 1);
+        draw_text(cx, cy + 164, "Filesystems: ramfs, procfs, oxpidfs", 0x475569u, 1);
+        draw_text(cx, cy + 188, "Build custom apps on top via VFS/syscalls.", 0x64748Bu, 1);
     } else if (w->id == 3) {
         /* Terminal / dmesg */
         fill_round_rect(cx - 8, cy - 6, w->w - 20, w->h - 60, 6, 0x0F172Au, 255);
@@ -289,7 +289,7 @@ static void draw_taskbar(void) {
     fill_round_rect(start_x, tb_y + 8, 34, 32, 6, g_start_open ? 0xDBEAFEu : 0xFFFFFFu, 200);
     draw_start_logo(start_x + 8, tb_y + 15, 8, 0x0067B8u);
 
-    const char *labels[4] = { "SY", "FS", "RS", "SH" };
+    const char *labels[4] = { "SY", "FS", "TM", "SH" };
     const uint32_t cols[4] = { 0x0067B8u, 0xD97706u, 0x059669u, 0x1E293Bu };
     for (int i = 0; i < 4; i++) {
         int32_t bx = start_x + 48 + i * 44;
@@ -337,7 +337,7 @@ static void draw_start_menu(void) {
     fill_round_rect(mx, my, mw, mh, 10, 0xF8FAFCu, 240);
     draw_text(mx + 22, my + 20, "Pinned Apps", 0x0F172Au, 1);
 
-    const char *names[4] = { "System Info", "File Explorer", "GST Billing", "Terminal" };
+    const char *names[4] = { "System Info", "File Explorer", "Task Manager", "Terminal" };
     for (int i = 0; i < 4; i++) {
         int32_t bx = mx + 22 + (i % 2) * 184;
         int32_t by = my + 48 + (i / 2) * 62;

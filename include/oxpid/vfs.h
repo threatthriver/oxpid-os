@@ -3,9 +3,9 @@
 
 #include <oxpid/types.h>
 
-#define VFS_NAME_MAX 32
-#define VFS_DATA_MAX 512
-#define VFS_MAX_NODES 64
+#define VFS_NAME_MAX  32
+#define VFS_DATA_MAX  256
+#define VFS_MAX_NODES 48
 
 enum vfs_type {
     VFS_FILE = 1,
@@ -34,5 +34,9 @@ bool vfs_is_dir(const char *path);
 int  vfs_read(const char *path, char *out_buf, size_t max_len);
 bool vfs_remove(const char *path);
 void vfs_list(const char *dir_path);
+
+/* Generic persistence hooks for OXPIDFS */
+uint32_t vfs_export_snapshot(uint8_t *buf, uint32_t max_len);
+bool     vfs_import_snapshot(const uint8_t *buf, uint32_t len);
 
 #endif /* OXPID_VFS_H */

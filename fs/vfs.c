@@ -199,3 +199,70 @@ void vfs_list(const char *dir_path) {
         kprintf("\n");
     }
 }
+
+/* Persist all non-dynamic (regular file & directory) VFS nodes */
+struct vfs_disk_entry {
+    char          name[VFS_NAME_MAX];
+    char          path[64];
+    uint32_t      type;
+    uint32_t      size;
+    char          data[VFS_DATA_MAX];
+};
+
+struct vfs_disk_header {
+    uint32_t count;
+};
+
+uint32_t vfs_export_snapshot(uint8_t *buf, uint32_t max_len) {
+    struct vfs_disk_header hdr;
+    uint32_t pos = (uint32_t)sizeof(hdr);
+    hdr.count = 0;
+
+    for (size_t i = 0; i < VFS_MAX_NODES; i++) {
+        if (!g_nodes[i].used || g_nodes[i].dyn_read != NULL) {
+            continue;
+        }
+        if (pos + sizeof(struct vfs_disk_entry) > max_len) {
+            break;
+        }
+        struct vfs_disk_entry e;
+        memset(&e, 0, sizeof(e));
+        str_copy(e.name, g_nodes[i].name, sizeof(e.name));
+        str_copy(e.path, g_nodes[i].path, sizeof(e.path));
+        e.type = (uint32_t)g_nodes[i].type;
+        e.size = (uint32_t)g_nodes[i].size;
+        str_copy(e.data, g_nodes[i].data, sizeof(e.data));
+        memcpy(buf + pos, &e, sizeof(e));
+        pos += (uint32_t)sizeof(e);
+        hdr.count++;
+    }
+    memcpy(buf, &hdr, sizeof(hdr));
+    return pos;
+}
+
+bool vfs_import_snapshot(const uint8_t *buf, uint32_t len) {
+    if (len < sizeof(struct vfs_disk_header)) {
+        return false;
+    }
+    struct vfs_disk_header hdr;
+    memcpy(&hdr, buf, sizeof(hdr));
+    if (hdr.count > VFS_MAX_NODES) {
+        return false;
+    }
+    uint32_t expected = (uint32_t)sizeof(hdr) + hdr.count * (uint32_t)sizeof(struct vfs_disk_entry);
+    if (len < expected) {
+        return false;
+    }
+    uint32_t pos = (uint32_t)sizeof(hdr);
+    for (uint32_t i = 0; i < hdr.count; i++) {
+        struct vfs_disk_entry e;
+        memcpy(&e, buf + pos, sizeof(e));
+        pos += (uint32_t)sizeof(e);
+        if (e.type == (uint32_t)VFS_DIR) {
+            vfs_mkdir(e.path);
+        } else if (e.type == (uint32_t)VFS_FILE) {
+            vfs_write(e.path, e.data);
+        }
+    }
+    return true;
+}

@@ -1,6 +1,6 @@
 /*
  * OXPID OS v1.0.0 - Kernel Entry Point
- * Initializes x86 CPU, memory, scheduler, VFS, ATA/OXPIDFS, and spawns /sbin/init.
+ * Clean, general-purpose 32-bit x86 base OS kernel.
  */
 
 #include <oxpid/types.h>
@@ -13,7 +13,6 @@
 #include <oxpid/multiboot.h>
 #include <oxpid/mm.h>
 #include <oxpid/sched.h>
-#include <oxpid/biz.h>
 #include <oxpid/diskfs.h>
 
 extern uint8_t _kernel_start;
@@ -52,10 +51,9 @@ void kernel_main(uint32_t multiboot_magic, uint32_t multiboot_info_addr) {
     timer_init(100);
     keyboard_init();
     rootfs_init();
-    biz_init();
 
     if (diskfs_load_all()) {
-        kprintf("[ OK ] Restored persistent data from ATA disk (OXPIDFS)\n");
+        kprintf("[ OK ] Restored persistent VFS from ATA disk (OXPIDFS)\n");
     } else {
         kprintf("[ OK ] Mounted root filesystem (ramfs + /proc + /etc)\n");
     }

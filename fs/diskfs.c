@@ -1,11 +1,13 @@
 #include <oxpid/diskfs.h>
 #include <oxpid/ata.h>
+#include <oxpid/vfs.h>
 #include <oxpid/string.h>
 
 #define SECTOR_SIZE    512u
 #define SUPERBLOCK_LBA 1u
 #define DATA_START_LBA 2u
 #define MAX_SLOTS      4u
+#define SLOT_SECTORS   64u /* 32 KiB per slot */
 
 struct slot_entry {
     uint32_t start_lba;
@@ -19,15 +21,6 @@ struct oxpidfs_sb {
     uint32_t version;
     struct slot_entry slots[MAX_SLOTS];
 };
-
-/* Slot 0: VFS user files, Slot 1: SMB inventory & billing ledger */
-extern uint32_t vfs_export_snapshot(uint8_t *buf, uint32_t max_len);
-extern bool     vfs_import_snapshot(const uint8_t *buf, uint32_t len);
-extern uint32_t biz_export_snapshot(uint8_t *buf, uint32_t max_len);
-extern bool     biz_import_snapshot(const uint8_t *buf, uint32_t len);
-
-/* Reserve fixed LBA windows per slot so saves never overlap */
-#define SLOT_SECTORS 64u /* 32 KiB per slot */
 
 static bool read_sb(struct oxpidfs_sb *sb) {
     uint8_t sec[SECTOR_SIZE];
@@ -111,20 +104,20 @@ bool diskfs_load_blob(uint32_t slot, void *out, uint32_t max_len, uint32_t *out_
     return true;
 }
 
-static uint8_t g_io_buf[16384];
+static uint8_t g_io_buf[24576];
 
 bool diskfs_sync_all(void) {
-    uint32_t n = biz_export_snapshot(g_io_buf, sizeof(g_io_buf));
-    if (n > 0 && !diskfs_save_blob(1, g_io_buf, n)) {
+    uint32_t n = vfs_export_snapshot(g_io_buf, sizeof(g_io_buf));
+    if (n == 0) {
         return false;
     }
-    return true;
+    return diskfs_save_blob(0, g_io_buf, n);
 }
 
 bool diskfs_load_all(void) {
     uint32_t n = 0;
-    if (diskfs_load_blob(1, g_io_buf, sizeof(g_io_buf), &n)) {
-        return biz_import_snapshot(g_io_buf, n);
+    if (diskfs_load_blob(0, g_io_buf, sizeof(g_io_buf), &n)) {
+        return vfs_import_snapshot(g_io_buf, n);
     }
     return false;
 }

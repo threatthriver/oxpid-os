@@ -9,7 +9,6 @@
 #include <oxpid/io.h>
 #include <oxpid/syscall.h>
 #include <oxpid/diskfs.h>
-#include <oxpid/biz.h>
 #include <oxpid/gui.h>
 
 #define MAX_ARGS 10
@@ -23,24 +22,6 @@ static void str_copy(char *dst, const char *src, size_t max_len) {
         i++;
     }
     dst[i] = '\0';
-}
-
-static uint32_t parse_u32(const char *s) {
-    uint32_t v = 0;
-    while (*s >= '0' && *s <= '9') {
-        v = v * 10u + (uint32_t)(*s - '0');
-        s++;
-    }
-    return v;
-}
-
-static int32_t parse_i32(const char *s) {
-    int32_t sign = 1;
-    if (*s == '-') {
-        sign = -1;
-        s++;
-    }
-    return sign * (int32_t)parse_u32(s);
 }
 
 static void resolve_path(const char *in, char *out, size_t max_len) {
@@ -106,32 +87,6 @@ static void join_args(int start, int argc, char *argv[], char *out, size_t max_l
     out[pos] = '\0';
 }
 
-static void cmd_calc(int argc, char *argv[]) {
-    if (argc < 4) {
-        kprintf("usage: calc <a> <+|-|*|/|%%> <b>\n");
-        return;
-    }
-    int32_t a = parse_i32(argv[1]);
-    int32_t b = parse_i32(argv[3]);
-    char op = argv[2][0];
-    switch (op) {
-        case '+': kprintf("%d\n", a + b); break;
-        case '-': kprintf("%d\n", a - b); break;
-        case '*': kprintf("%d\n", a * b); break;
-        case '/':
-            if (b == 0) { kprintf("calc: division by zero\n"); }
-            else { kprintf("%d\n", a / b); }
-            break;
-        case '%':
-            if (b == 0) { kprintf("calc: modulo by zero\n"); }
-            else { kprintf("%d\n", a % b); }
-            break;
-        default:
-            kprintf("calc: unsupported operator '%c'\n", op);
-            break;
-    }
-}
-
 static void run_command(char *line) {
     char *argv[MAX_ARGS];
     int argc = split_args(line, argv);
@@ -143,13 +98,11 @@ static void run_command(char *line) {
     }
 
     if (strcmp(argv[0], "help") == 0) {
-        kprintf("Unix:  ls [dir]  cd <dir>  pwd  mkdir <dir>  cat <f>  wc <f>\n");
-        kprintf("       touch <f>  write <f> <txt>  append <f> <txt>  rm <f>\n");
-        kprintf("       echo ...  ps  free  uptime  uname [-a]  date  dmesg\n");
-        kprintf("       syscall   sync  load  gui  clear  reboot  poweroff\n");
-        kprintf("SMB:   gst <amt> <rate> [inter]   calc <a> <op> <b>\n");
-        kprintf("       inv list | add <name> <qty> <inr> | rm <name>\n");
-        kprintf("       bill <party> <amt> <gst%%>   bills\n");
+        kprintf("Files:  ls [dir]  cd <dir>  pwd  mkdir <dir>  cat <f>  wc <f>\n");
+        kprintf("        touch <f>  write <f> <txt>  append <f> <txt>  rm <f>\n");
+        kprintf("System: uname [-a]  ps  free  uptime  date  dmesg  syscall\n");
+        kprintf("Disk:   sync  load\n");
+        kprintf("UI/Pwr: gui  clear  echo ...  reboot  poweroff\n");
     } else if (strcmp(argv[0], "ls") == 0) {
         resolve_path((argc >= 2) ? argv[1] : g_cwd, path, sizeof(path));
         vfs_list(path);
@@ -276,67 +229,16 @@ static void run_command(char *line) {
         kprintf("[int 0x80] pid=%d uptime=%d uname=%s\n", pid, up, ubuf);
     } else if (strcmp(argv[0], "sync") == 0) {
         if (diskfs_sync_all()) {
-            kprintf("[ OK ] Synced inventory & bills to ATA disk (OXPIDFS)\n");
+            kprintf("[ OK ] Synced VFS to ATA disk (OXPIDFS)\n");
         } else {
             kprintf("[ERR ] ATA sync failed (is disk attached?)\n");
         }
     } else if (strcmp(argv[0], "load") == 0) {
         if (diskfs_load_all()) {
-            kprintf("[ OK ] Loaded snapshot from ATA disk (OXPIDFS)\n");
+            kprintf("[ OK ] Restored VFS from ATA disk (OXPIDFS)\n");
         } else {
             kprintf("[ERR ] No valid OXPIDFS snapshot found\n");
         }
-    } else if (strcmp(argv[0], "gst") == 0) {
-        if (argc < 3) {
-            kprintf("usage: gst <amount_inr> <rate_percent> [inter]\n");
-            return;
-        }
-        uint32_t amt = parse_u32(argv[1]);
-        uint32_t rate = parse_u32(argv[2]);
-        uint32_t tax = (amt * rate) / 100u;
-        bool inter = (argc >= 4 && strcmp(argv[3], "inter") == 0);
-        kprintf("Base: Rs. %u\n", amt);
-        if (inter) {
-            kprintf("IGST (%u%%): Rs. %u\n", rate, tax);
-        } else {
-            kprintf("CGST (%u%%): Rs. %u\n", rate / 2u, tax / 2u);
-            kprintf("SGST (%u%%): Rs. %u\n", rate / 2u, tax - (tax / 2u));
-        }
-        kprintf("Total: Rs. %u\n", amt + tax);
-    } else if (strcmp(argv[0], "calc") == 0) {
-        cmd_calc(argc, argv);
-    } else if (strcmp(argv[0], "inv") == 0) {
-        if (argc < 2 || strcmp(argv[1], "list") == 0) {
-            biz_inv_list();
-        } else if (strcmp(argv[1], "add") == 0 && argc >= 5) {
-            if (biz_inv_add(argv[2], parse_u32(argv[3]), parse_u32(argv[4]))) {
-                kprintf("[ OK ] Stock updated\n");
-            } else {
-                kprintf("[ERR ] Inventory full or invalid\n");
-            }
-        } else if (strcmp(argv[1], "rm") == 0 && argc >= 3) {
-            if (biz_inv_rm(argv[2])) {
-                kprintf("[ OK ] Item removed\n");
-            } else {
-                kprintf("[ERR ] Item not found\n");
-            }
-        } else {
-            kprintf("usage: inv list | inv add <name> <qty> <inr> | inv rm <name>\n");
-        }
-    } else if (strcmp(argv[0], "bill") == 0) {
-        struct biz_bill b;
-        if (argc < 4) {
-            kprintf("usage: bill <party> <amount_inr> <gst%%>\n");
-            return;
-        }
-        if (biz_bill_add(argv[1], parse_u32(argv[2]), parse_u32(argv[3]), &b)) {
-            kprintf("[ OK ] Invoice #%u (%s): base=%u gst=%u total=%u\n",
-                    b.id, b.party, b.base, b.tax, b.total);
-        } else {
-            kprintf("[ERR ] Ledger full\n");
-        }
-    } else if (strcmp(argv[0], "bills") == 0) {
-        biz_bill_list();
     } else if (strcmp(argv[0], "clear") == 0) {
         vga_clear();
     } else if (strcmp(argv[0], "gui") == 0) {
@@ -349,7 +251,6 @@ static void run_command(char *line) {
         outb(0x64, 0xFE);
     } else if (strcmp(argv[0], "poweroff") == 0 || strcmp(argv[0], "halt") == 0) {
         kprintf("System halted.\n");
-        /* QEMU ACPI/ISA debug-exit safe halt */
         outw(0x604, 0x2000);
         for (;;) {
             __asm__ volatile ("cli; hlt");

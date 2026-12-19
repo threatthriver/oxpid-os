@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """
-Automated end-to-end test suite for OXPID OS v1.0 in headless QEMU.
+Automated end-to-end test suite for OXPID OS v1.0 (pure general-purpose base OS).
 
 Tests:
   1. Boot sequence, VFS mount, /etc/os-release, /proc/* (version, meminfo, cpuinfo, rtc, filesystems)
   2. Scheduler (ps), memory (free), uptime, uname -a, date, dmesg
   3. Unix file operations: mkdir, touch, write, append, cat, wc, ls, rm
   4. Real int 0x80 syscalls (SYS_write, SYS_getpid, SYS_uptime, SYS_uname)
-  5. Indian SMB tools: gst (CGST/SGST & IGST), calc, inv add/list/rm, bill/bills
-  6. Persistence across real QEMU reboot via ATA PIO + OXPIDFS (sync -> reboot -> load/verify)
+  5. Real VFS persistence across QEMU reboot via ATA PIO + OXPIDFS (sync -> reboot -> cat)
 """
 
 import os
@@ -87,10 +86,9 @@ def main():
         print("Kernel binary missing. Run 'make all' first.")
         sys.exit(1)
 
-    # Fresh 1 MiB disk image for deterministic persistence test
     TEST_DISK.write_bytes(b"\x00" * (1024 * 1024))
 
-    print("=== Session 1: Core OS, VFS, Syscalls, SMB, ATA sync ===")
+    print("=== Session 1: Core OS, VFS, Syscalls, ATA VFS sync ===")
     cmds1 = [
         "uname -a",
         "cat /etc/os-release",
@@ -106,14 +104,8 @@ def main():
         "cat /data/note.txt",
         "wc /data/note.txt",
         "ls /data",
+        "write /data/persist.txt saved across reboot",
         "rm /data/note.txt",
-        "gst 10000 18",
-        "gst 10000 18 inter",
-        "calc 144 / 12",
-        "inv add Solar_Panel 30 4500",
-        "inv list",
-        "bill Mehta_Corp 50000 18",
-        "bills",
         "sync",
         "poweroff",
     ]
@@ -136,24 +128,18 @@ def main():
     assert_contains("cat appended line", m1["cat /data/note.txt"], "second line")
     assert_contains("wc", m1["wc /data/note.txt"], "2 4 ")
     assert_contains("ls /data", m1["ls /data"], "note.txt")
-    assert_contains("gst intra", m1["gst 10000 18"], "Total: Rs. 11800")
-    assert_contains("gst inter", m1["gst 10000 18 inter"], "IGST (18%): Rs. 1800")
-    assert_contains("calc", m1["calc 144 / 12"], "12")
-    assert_contains("inv list", m1["inv list"], "Solar_Panel")
-    assert_contains("bill created", m1["bill Mehta_Corp 50000 18"], "total=59000")
-    assert_contains("sync ATA", m1["sync"], "[ OK ] Synced inventory & bills")
+    assert_contains("sync ATA VFS", m1["sync"], "[ OK ] Synced VFS to ATA disk")
 
-    print("\n=== Session 2: Reboot Persistence Verification (ATA/OXPIDFS) ===")
-    boot2, res2 = run_qemu_session(["inv list", "bills", "dmesg", "poweroff"])
+    print("\n=== Session 2: Reboot VFS Persistence Verification ===")
+    boot2, res2 = run_qemu_session(["cat /data/persist.txt", "dmesg", "poweroff"])
     m2 = dict(res2)
 
-    assert_contains("auto-restore on boot", boot2, "Restored persistent data from ATA disk (OXPIDFS)")
-    assert_contains("persisted Solar_Panel", m2["inv list"], "Solar_Panel")
-    assert_contains("persisted Mehta_Corp", m2["bills"], "Mehta_Corp")
+    assert_contains("auto-restore VFS on boot", boot2, "Restored persistent VFS from ATA disk (OXPIDFS)")
+    assert_contains("persisted file contents", m2["cat /data/persist.txt"], "saved across reboot")
     assert_contains("dmesg ring buffer", m2["dmesg"], "Booting OXPID 1.0.0-i686")
 
     TEST_DISK.unlink(missing_ok=True)
-    print("\nALL OXPID OS v1.0 END-TO-END TESTS PASSED!")
+    print("\nALL OXPID OS v1.0 BASE OS TESTS PASSED!")
 
 
 if __name__ == "__main__":

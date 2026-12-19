@@ -37,7 +37,6 @@ C_SRCS   := arch/x86/gdt.c \
             kernel/log.c \
             kernel/syscall.c \
             kernel/sched.c \
-            kernel/biz.c \
             kernel/main.c
 
 BUILD_DIR  := build
