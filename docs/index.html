@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OXPID OS — From-Scratch x86 Kernel for Indian SMBs</title>
+  <meta name="description" content="OXPID OS is a lightweight, from-scratch 32-bit x86 bare-metal operating system kernel written in NASM Assembly and freestanding C for Indian small businesses (MSMEs)." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1624;
+      --surface-2: #151f33;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e8edf5;
+      --muted: #93a2b8;
+      --saffron: #f59e0b;
+      --emerald: #10b981;
+      --code-bg: #0a101b;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.12), transparent 36%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    a { color: #fbbf24; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 11, 20, 0.8);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--saffron), #fb923c, var(--emerald));
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+    }
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 46px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 auto 14px;
+      max-width: 780px;
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+    }
+    .grad {
+      background: linear-gradient(90deg, #fbbf24, #fb923c, #34d399);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      font-size: 16.5px;
+      color: var(--muted);
+    }
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 42px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .btn:hover { text-decoration: none; border-color: rgba(255, 255, 255, 0.22); }
+    .btn.primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* Terminal Preview */
+    .terminal {
+      max-width: 760px;
+      margin: 0 auto;
+      text-align: left;
+      background: var(--code-bg);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .term-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #10b981; }
+    .term-body {
+      margin: 0;
+      padding: 18px 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.8px;
+      line-height: 1.55;
+      overflow-x: auto;
+      color: #d1d5db;
+    }
+    .c-yel { color: #fbbf24; }
+    .c-grn { color: #34d399; }
+    .c-wht { color: #ffffff; font-weight: 700; }
+
+    /* Sections */
+    section { padding: 54px 0; }
+    section h2 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+    .sec-desc {
+      margin: 0 0 24px;
+      color: var(--muted);
+      max-width: 720px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 15.5px;
+    }
+    .card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      margin-bottom: 8px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    tr:last-child td { border-bottom: 0; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #fde68a;
+    }
+    pre.codeblock {
+      margin: 0 0 14px;
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.8px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 26px 0 42px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .hero { padding-top: 46px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-dot"></span>
+        <span>OXPID OS</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#subsystems">Subsystems</a>
+        <a href="#commands">Commands</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#build">Build &amp; Run</a>
+        <a href="https://github.com/threatthriver/oxpid-os" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">v0.2 &bull; 32-bit x86 Bare-Metal Kernel &bull; ~29 KB</div>
+      <h1>From-Scratch OS Kernel for <span class="grad">Indian Small Businesses</span></h1>
+      <p class="subtitle">
+        Zero libc. Zero Linux. Written completely in NASM Assembly and freestanding C with built-in GST calculation, inventory alerts, billing ledger, IST hardware clock, and raw ATA disk persistence.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#build">Build &amp; Boot in QEMU</a>
+        <a class="btn" href="https://github.com/threatthriver/oxpid-os" target="_blank" rel="noopener">View Source on GitHub</a>
+        <a class="btn" href="./ARCHITECTURE.md">ARCHITECTURE.md</a>
+      </div>
+
+      <div class="terminal" aria-label="OXPID OS boot output preview">
+        <div class="term-bar">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          <span>qemu-system-i386 — build/oxpid-os.bin</span>
+        </div>
+        <pre class="term-body"><span class="c-yel">==============================================================</span>
+<span class="c-wht">             OXPID OS  v0.2  (x86 Bare-Metal)</span>
+<span class="c-grn">       Everything From Scratch for Indian Small Businesses</span>
+<span class="c-yel">==============================================================</span>
+[OK] Multiboot1 verified
+[OK] GDT initialized (flat 4 GiB)
+[OK] IDT &amp; PIC initialized
+[OK] PMM frame allocator initialized (64 MiB)
+[OK] Kernel heap allocator initialized (1 MiB)
+[OK] PIT timer started (100 Hz)
+[OK] PS/2 keyboard driver ready
+[OK] SMB inventory &amp; GST ledger ready (BitFS save/load)
+[OK] Interrupts enabled
+
+<span class="c-grn">oxpid</span><span class="c-yel">@msme</span>:<span class="c-wht">~$</span> gst 10000 18
+Base Amount : Rs. 10000
+CGST (9%)   : Rs. 900
+SGST (9%)   : Rs. 900
+<span class="c-grn">Grand Total : Rs. 11800</span></pre>
+      </div>
+    </section>
+
+    <section id="subsystems">
+      <h2>Core Kernel Subsystems</h2>
+      <p class="sec-desc">Every layer is implemented from scratch inside <code>boot/</code> and <code>kernel/</code> using only freestanding C99 and 32-bit x86 assembly.</p>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag">boot/boot.asm &bull; linker.ld</span>
+          <h3>Multiboot1 Loader</h3>
+          <p>Loads at physical 1 MiB, initializes a 16 KiB kernel stack, verifies Multiboot1 magic, and hands control to <code>kernel_main()</code>.</p>
+        </div>
+        <div class="card">
+          <span class="tag">kernel/gdt.c &bull; idt.c</span>
+          <h3>GDT, IDT &amp; PIC</h3>
+          <p>Flat 4 GiB memory model, 256-entry interrupt descriptor table, 8259 PIC remap (IRQ 0–15 → vectors 32–47), and CPU exception panic handler.</p>
+        </div>
+        <div class="card">
+          <span class="tag">kernel/pmm.c &bull; heap.c</span>
+          <h3>PMM &amp; Kernel Heap</h3>
+          <p>4 KiB bitmap physical frame allocator (up to 128 MiB) plus a first-fit <code>kmalloc()</code> / <code>kfree()</code> heap with block splitting and coalescing.</p>
+        </div>
+        <div class="card">
+          <span class="tag">kernel/vga.c &bull; keyboard.c</span>
+          <h3>VGA &amp; PS/2 Drivers</h3>
+          <p>Direct <code>0xB8000</code> 80×25 text driver with colors, scrolling, and CRTC cursor, paired with an IRQ1 PS/2 keyboard ring buffer.</p>
+        </div>
+        <div class="card">
+          <span class="tag">kernel/rtc.c &bull; timer.c</span>
+          <h3>PIT Timer &amp; IST Clock</h3>
+          <p>100 Hz PIT tick counter for uptime plus hardware CMOS RTC reading with BCD decoding and automatic UTC → <strong>IST (+05:30)</strong> conversion.</p>
+        </div>
+        <div class="card">
+          <span class="tag">kernel/ata.c &bull; bitfs.c</span>
+          <h3>ATA PIO &amp; BitFS</h3>
+          <p>Polling 28-bit LBA single-sector read/write driver (<code>0x1F0</code>–<code>0x1F7</code>) powering the custom <code>"BTFS"</code> disk persistence format.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="commands">
+      <h2>Built-in Shell Commands</h2>
+      <p class="sec-desc">Interact directly with hardware status, IST time, GST math, stock alerts, invoicing, and raw-disk persistence.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Command</th><th>Purpose</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>gst &lt;amount&gt; &lt;rate&gt; [inter]</code></td><td>Compute CGST/SGST (intra-state) or IGST (inter-state) totals in INR.</td></tr>
+            <tr><td><code>inv list</code> / <code>inv add &lt;name&gt; &lt;qty&gt; &lt;inr&gt;</code></td><td>Inspect and update stock items with automatic <code>[LOW]</code> alerts.</td></tr>
+            <tr><td><code>bill &lt;party&gt; &lt;amount&gt; &lt;gst%&gt;</code> / <code>bills</code></td><td>Create GST invoice entries and list the session billing ledger.</td></tr>
+            <tr><td><code>save</code> / <code>load</code></td><td>Persist and restore inventory &amp; invoices on raw ATA disk via <strong>BitFS</strong>.</td></tr>
+            <tr><td><code>time</code></td><td>Read the hardware CMOS RTC and print date/time in <strong>IST (+05:30)</strong>.</td></tr>
+            <tr><td><code>mem</code></td><td>Display PMM frame usage and kernel heap bytes allocated.</td></tr>
+            <tr><td><code>uptime</code> / <code>uname</code> / <code>about</code> / <code>help</code></td><td>System diagnostics and version info.</td></tr>
+            <tr><td><code>clear</code> / <code>echo &lt;text&gt;</code> / <code>reboot</code> / <code>halt</code></td><td>Console utilities and safe power control.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Memory Map &amp; BitFS Layout</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Address / LBA</th><th>Usage</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>0x00000000 – 0x000FFFFF</code></td><td>Low memory, BIOS area, VGA buffer (<code>0xB8000</code>) — reserved</td></tr>
+            <tr><td><code>0x00100000 – _kernel_end</code></td><td>OXPID OS kernel image (<code>.multiboot</code>, <code>.text</code>, <code>.rodata</code>, <code>.data</code>, <code>.bss</code>)</td></tr>
+            <tr><td><code>0x00400000 – 0x004FFFFF</code></td><td>1 MiB kernel heap (<code>kmalloc</code> / <code>kfree</code>)</td></tr>
+            <tr><td><code>ATA LBA 1</code></td><td>BitFS superblock (<code>magic = 0x53465442</code> / <code>"BTFS"</code>, version, byte length, sector count)</td></tr>
+            <tr><td><code>ATA LBA 2..N</code></td><td>Serialized SMB inventory and GST invoice ledger snapshot</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="build">
+      <h2>Build &amp; Run</h2>
+      <p class="sec-desc">Tested on macOS (Apple Silicon) with Homebrew cross-compiler tools and QEMU.</p>
+      <pre class="codeblock"># 1. Install toolchain
+brew install nasm i686-elf-gcc i686-elf-binutils qemu
+
+# 2. Clone &amp; build
+git clone https://github.com/threatthriver/oxpid-os.git
+cd oxpid-os
+make all
+
+# 3. Create raw BitFS disk image &amp; boot in QEMU
+dd if=/dev/zero of=build/bitfs.img bs=1024 count=1024
+qemu-system-i386 -kernel build/oxpid-os.bin \
+  -drive file=build/bitfs.img,format=raw,index=0,media=disk -m 64M</pre>
+      <p class="sec-desc" style="margin-top: 10px;">No cross-compiler installed yet? Run <code>make check-c</code> to verify all 14 freestanding C files using host <code>clang</code>.</p>
+    </section>
+
+    <footer>
+      <span>OXPID OS &bull; MIT License</span>
+      <span><a href="https://github.com/threatthriver/oxpid-os" target="_blank" rel="noopener">github.com/threatthriver/oxpid-os</a></span>
+    </footer>
+  </main>
+</body>
+</html>
