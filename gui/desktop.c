@@ -28,6 +28,7 @@
 #include <oxpid/sched.h>
 #include <oxpid/io.h>
 #include <oxpid/string.h>
+#include <oxpid/diskfs.h>
 #include "font.h"
 
 #define WIN_COUNT 4
@@ -60,15 +61,52 @@ static int  g_zorder[WIN_COUNT] = { 2, 3, 0, 1 };
 static bool g_start_open = false;
 
 /* Interactive File Explorer state */
-static const char *g_fe_dirs[4] = { "/", "/etc", "/proc", "/data" };
+#define FE_DIR_COUNT 5
+static const char *g_fe_dirs[FE_DIR_COUNT] = { "/", "/etc", "/proc", "/data", "/tmp" };
 static int g_fe_dir_idx = 1; /* Start in /etc */
 
 /* Interactive GUI Terminal state */
-#define TERM_BUF_LEN 640
+#define TERM_BUF_LEN 1024
 static char   g_term_out[TERM_BUF_LEN];
 static size_t g_term_out_len = 0;
 static char   g_term_in[64];
 static size_t g_term_in_len = 0;
+static char   g_term_cwd[64] = "/";
+
+static void term_resolve_path(const char *in, char *out, size_t max_len) {
+    size_t i = 0;
+    if (in == NULL || in[0] == '\0' || strcmp(in, ".") == 0) {
+        while (g_term_cwd[i] && i + 1u < max_len) {
+            out[i] = g_term_cwd[i];
+            i++;
+        }
+        out[i] = '\0';
+        return;
+    }
+    if (in[0] == '/') {
+        while (in[i] && i + 1u < max_len) {
+            out[i] = in[i];
+            i++;
+        }
+        out[i] = '\0';
+        return;
+    }
+    if (strcmp(g_term_cwd, "/") == 0) {
+        out[i++] = '/';
+    } else {
+        while (g_term_cwd[i] && i + 1u < max_len) {
+            out[i] = g_term_cwd[i];
+            i++;
+        }
+        if (i + 1u < max_len) {
+            out[i++] = '/';
+        }
+    }
+    while (*in && i + 1u < max_len) {
+        out[i++] = *in++;
+    }
+    out[i] = '\0';
+}
 
 static void term_append(const char *s) {
     while (*s) {
@@ -90,41 +128,134 @@ static void term_init(void) {
     g_term_out[0] = '\0';
     g_term_in_len = 0;
     g_term_in[0] = '\0';
-    term_append("OXPID OS 1.1 Terminal\nType 'help', 'ls', 'uname', 'free', 'date', 'clear', or 'exit'.\n\n");
+    g_term_cwd[0] = '/';
+    g_term_cwd[1] = '\0';
+    term_append("OXPID OS 1.6 Terminal\nType 'help' for commands.\n\n");
 }
 
-static void term_exec(const char *cmd, bool *running) {
+static void term_exec(const char *raw_cmd, bool *running) {
+    char cmd_copy[64];
+    char *argv[8];
+    int argc = 0;
     char buf[256];
+    char path[64];
+
+    size_t k = 0;
+    while (raw_cmd[k] && k + 1u < sizeof(cmd_copy)) {
+        cmd_copy[k] = raw_cmd[k];
+        k++;
+    }
+    cmd_copy[k] = '\0';
+
     term_append("# ");
-    term_append(cmd);
+    term_append(raw_cmd);
     term_append("\n");
 
-    if (cmd[0] == '\0') {
+    char *p = cmd_copy;
+    while (*p && argc < 8) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (!*p) break;
+        argv[argc++] = p;
+        while (*p && *p != ' ' && *p != '\t') p++;
+        if (*p) *p++ = '\0';
+    }
+    if (argc == 0) {
         return;
-    } else if (strcmp(cmd, "help") == 0) {
-        term_append("cmds: help uname ls free date clear exit\n");
-    } else if (strcmp(cmd, "uname") == 0) {
-        term_append("OXPID 1.1.0-i686 bare-metal\n");
-    } else if (strcmp(cmd, "ls") == 0) {
-        if (vfs_list_to_buf("/", buf, sizeof(buf)) >= 0) {
+    }
+
+    if (strcmp(argv[0], "help") == 0) {
+        term_append("ls [dir] cd pwd cat <f> echo touch write rm\n");
+        term_append("uname uptime ps free date sync clear exit\n");
+    } else if (strcmp(argv[0], "uname") == 0) {
+        term_append("OXPID 1.6.0-i686 bare-metal (ELF32 + Ring 3)\n");
+    } else if (strcmp(argv[0], "pwd") == 0) {
+        term_append(g_term_cwd);
+        term_append("\n");
+    } else if (strcmp(argv[0], "cd") == 0) {
+        if (argc < 2 || strcmp(argv[1], "/") == 0 || strcmp(argv[1], "..") == 0) {
+            g_term_cwd[0] = '/'; g_term_cwd[1] = '\0';
+        } else {
+            term_resolve_path(argv[1], path, sizeof(path));
+            if (vfs_is_dir(path)) {
+                size_t i = 0;
+                while (path[i] && i + 1u < sizeof(g_term_cwd)) {
+                    g_term_cwd[i] = path[i];
+                    i++;
+                }
+                g_term_cwd[i] = '\0';
+            } else {
+                term_append("cd: no such dir\n");
+            }
+        }
+    } else if (strcmp(argv[0], "ls") == 0) {
+        term_resolve_path((argc >= 2) ? argv[1] : g_term_cwd, path, sizeof(path));
+        if (vfs_list_to_buf(path, buf, sizeof(buf)) >= 0) {
+            term_append(buf[0] ? buf : "(empty)\n");
+        } else {
+            term_append("ls: no such dir\n");
+        }
+    } else if (strcmp(argv[0], "cat") == 0) {
+        if (argc < 2) {
+            term_append("usage: cat <file>\n");
+        } else {
+            term_resolve_path(argv[1], path, sizeof(path));
+            int n = vfs_read(path, buf, sizeof(buf) - 1u);
+            if (n < 0) {
+                term_append("cat: no such file\n");
+            } else {
+                buf[n] = '\0';
+                term_append(buf);
+                if (n > 0 && buf[n - 1] != '\n') term_append("\n");
+            }
+        }
+    } else if (strcmp(argv[0], "echo") == 0) {
+        for (int i = 1; i < argc; i++) {
+            term_append(argv[i]);
+            if (i + 1 < argc) term_append(" ");
+        }
+        term_append("\n");
+    } else if (strcmp(argv[0], "touch") == 0 && argc >= 2) {
+        term_resolve_path(argv[1], path, sizeof(path));
+        if (!vfs_create(path, "")) term_append("touch: failed\n");
+    } else if (strcmp(argv[0], "write") == 0 && argc >= 3) {
+        term_resolve_path(argv[1], path, sizeof(path));
+        size_t pos = 0;
+        for (int i = 2; i < argc; i++) {
+            const char *s = argv[i];
+            while (*s && pos + 2u < sizeof(buf)) buf[pos++] = *s++;
+            if (i + 1 < argc && pos + 2u < sizeof(buf)) buf[pos++] = ' ';
+        }
+        buf[pos++] = '\n';
+        buf[pos] = '\0';
+        if (!vfs_write(path, buf)) term_append("write: failed\n");
+    } else if (strcmp(argv[0], "rm") == 0 && argc >= 2) {
+        term_resolve_path(argv[1], path, sizeof(path));
+        if (!vfs_remove(path)) term_append("rm: failed\n");
+    } else if (strcmp(argv[0], "uptime") == 0) {
+        if (vfs_read("/proc/uptime", buf, sizeof(buf)) >= 0) {
+            term_append("up ");
             term_append(buf);
         }
-    } else if (strcmp(cmd, "free") == 0) {
+    } else if (strcmp(argv[0], "ps") == 0) {
+        term_append("PID 0  R  swapper/0\nPID 1  S  kworker/0\n");
+    } else if (strcmp(argv[0], "free") == 0) {
         if (vfs_read("/proc/meminfo", buf, sizeof(buf)) >= 0) {
             term_append(buf);
         }
-    } else if (strcmp(cmd, "date") == 0) {
+    } else if (strcmp(argv[0], "date") == 0) {
         if (vfs_read("/proc/rtc", buf, sizeof(buf)) >= 0) {
             term_append(buf);
         }
-    } else if (strcmp(cmd, "clear") == 0) {
+    } else if (strcmp(argv[0], "sync") == 0) {
+        term_append(diskfs_sync_all() ? "OXPIDFS synced.\n" : "sync failed.\n");
+    } else if (strcmp(argv[0], "clear") == 0) {
         g_term_out_len = 0;
         g_term_out[0] = '\0';
-    } else if (strcmp(cmd, "exit") == 0) {
+    } else if (strcmp(argv[0], "exit") == 0) {
         *running = false;
     } else {
         term_append("sh: not found: ");
-        term_append(cmd);
+        term_append(argv[0]);
         term_append("\n");
     }
 }
@@ -318,7 +449,7 @@ static void draw_win_content(const struct gui_win *w, int32_t mx, int32_t my) {
         struct cpu_info ci;
         cpuid_detect(&ci);
         draw_start_logo(cx, cy, 10, 0x0067B8u);
-        draw_text(cx + 34, cy + 4, "OXPID OS 1.1 (i686)", 0x0F172Au, 2);
+        draw_text(cx + 34, cy + 4, "OXPID OS 1.6 (i686)", 0x0F172Au, 2);
         draw_text(cx, cy + 38, "Processor:", 0x64748Bu, 1);
         draw_text_clipped(cx + 96, cy + 38, max_x, max_y, ci.brand, 0x0F172Au, 1);
         draw_text(cx, cy + 58, "Vendor ID:", 0x64748Bu, 1);
@@ -339,15 +470,17 @@ static void draw_win_content(const struct gui_win *w, int32_t mx, int32_t my) {
         draw_uint(cx + 104, cy + 140, (uint32_t)(heap_total_bytes() / 1024u), 0x0F172Au, 1);
         draw_text(cx + 148, cy + 140, "KiB (@ 0x800000)", 0x475569u, 1);
         draw_text(cx, cy + 164, "Syscalls:", 0x64748Bu, 1);
-        draw_text(cx + 104, cy + 164, "int 0x80 (Linux i386 ABI)", 0x0F172Au, 1);
-        draw_text(cx, cy + 188, "Storage:", 0x64748Bu, 1);
-        draw_text(cx + 104, cy + 188, "ATA PIO + OXPIDFS (VFS)", 0x0F172Au, 1);
-        draw_text(cx, cy + 220, "Drag title bars | Click _ / [] / X", 0x64748Bu, 1);
+        draw_text(cx + 104, cy + 164, "int 0x80 (FD + Ring 3)", 0x0F172Au, 1);
+        draw_text(cx, cy + 188, "Loader:", 0x64748Bu, 1);
+        draw_text(cx + 104, cy + 188, "ELF32 @ 0xC00000 (isolated)", 0x0F172Au, 1);
+        draw_text(cx, cy + 212, "Storage:", 0x64748Bu, 1);
+        draw_text(cx + 104, cy + 212, "ATA PIO + OXPIDFS (VFS)", 0x0F172Au, 1);
+        draw_text(cx, cy + 236, "Drag title bars | Click _ / O / X", 0x64748Bu, 1);
     } else if (w->id == 1) {
         /* Interactive File Explorer with sidebar */
         int32_t sb_w = 104;
         fill_round_rect(w->x + 10, cy - 4, sb_w, w->h - 58, 6, 0xF1F5F9u, 255);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < FE_DIR_COUNT; i++) {
             int32_t bx = w->x + 16;
             int32_t by = cy + 6 + i * 34;
             bool active = (i == g_fe_dir_idx);
@@ -642,7 +775,7 @@ void oxpid_desktop_run(void) {
                         } else if (w->id == 1) {
                             /* File Explorer sidebar clicks */
                             int32_t cy = w->y + 48;
-                            for (int d = 0; d < 4; d++) {
+                            for (int d = 0; d < FE_DIR_COUNT; d++) {
                                 int32_t bx = w->x + 16;
                                 int32_t by = cy + 6 + d * 34;
                                 if (ms.x >= bx && ms.x <= bx + 92 && ms.y >= by && ms.y <= by + 26) {

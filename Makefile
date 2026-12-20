@@ -12,7 +12,8 @@ LDFLAGS := -T arch/x86/linker.ld -nostdlib
 ASM_SRCS := arch/x86/boot.asm \
             arch/x86/interrupts.asm \
             arch/x86/switch.asm \
-            arch/x86/usermode.asm
+            arch/x86/usermode.asm \
+            arch/x86/user_bins.asm
 
 C_SRCS   := arch/x86/gdt.c \
             arch/x86/idt.c \
@@ -38,6 +39,7 @@ C_SRCS   := arch/x86/gdt.c \
             kernel/log.c \
             kernel/syscall.c \
             kernel/usermode.c \
+            kernel/elf.c \
             kernel/sched.c \
             kernel/main.c
 
@@ -47,10 +49,32 @@ C_OBJS     := $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_SRCS))
 OBJS       := $(ASM_OBJS) $(C_OBJS)
 KERNEL_BIN := $(BUILD_DIR)/oxpid-kernel.elf
 DISK_IMG   := $(BUILD_DIR)/oxpid-disk.img
+USER_HELLO   := $(BUILD_DIR)/user/hello.elf
+USER_SYSINFO := $(BUILD_DIR)/user/sysinfo.elf
 
 .PHONY: all disk run run-serial test clean
 
 all: $(KERNEL_BIN) $(DISK_IMG)
+
+$(BUILD_DIR)/user/hello.o: user/hello.asm
+	@mkdir -p $(dir $@)
+	$(NASM) -f elf32 $< -o $@
+
+$(USER_HELLO): $(BUILD_DIR)/user/hello.o user/user.ld
+	@mkdir -p $(dir $@)
+	$(LD) -T user/user.ld -nostdlib $< -o $@
+
+$(BUILD_DIR)/user/sysinfo.o: user/sysinfo.asm
+	@mkdir -p $(dir $@)
+	$(NASM) -f elf32 $< -o $@
+
+$(USER_SYSINFO): $(BUILD_DIR)/user/sysinfo.o user/user.ld
+	@mkdir -p $(dir $@)
+	$(LD) -T user/user.ld -nostdlib $< -o $@
+
+$(BUILD_DIR)/arch/x86/user_bins.o: arch/x86/user_bins.asm $(USER_HELLO) $(USER_SYSINFO)
+	@mkdir -p $(dir $@)
+	$(NASM) -f elf32 $< -o $@
 
 $(BUILD_DIR)/%.o: %.asm
 	@mkdir -p $(dir $@)

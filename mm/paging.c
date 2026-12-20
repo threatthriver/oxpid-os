@@ -11,7 +11,7 @@
 
 /*
  * Identity-map the first 16 MiB (4 page tables x 1024 pages x 4 KiB).
- * Covers BIOS/VGA (0xB8000), kernel (1 MiB), heap (4 MiB), and DMA headroom.
+ * Covers BIOS/VGA (0xB8000), kernel (1 MiB), heap (8 MiB), and DMA headroom.
  */
 #define IDENTITY_TABLES 4u
 

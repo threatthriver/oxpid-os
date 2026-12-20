@@ -123,6 +123,31 @@ static int proc_filesystems(char *buf, size_t max_len) {
     return (int)pos;
 }
 
+static int proc_syscalls(char *buf, size_t max_len) {
+    size_t pos = 0;
+    append_str(buf, max_len, &pos,
+               "1   SYS_exit\n"
+               "3   SYS_read\n"
+               "4   SYS_write\n"
+               "5   SYS_open\n"
+               "6   SYS_close\n"
+               "20  SYS_getpid\n"
+               "99  SYS_uptime\n"
+               "122 SYS_uname\n"
+               "158 SYS_yield\n");
+    return (int)pos;
+}
+
+static int proc_elf(char *buf, size_t max_len) {
+    size_t pos = 0;
+    append_str(buf, max_len, &pos,
+               "base:   0x00C00000\n"
+               "limit:  0x00F00000\n"
+               "stack:  0x00E04000 (16 KiB)\n"
+               "bins:   /bin/hello /bin/sysinfo\n");
+    return (int)pos;
+}
+
 void rootfs_init(void) {
     vfs_init();
 
@@ -150,4 +175,6 @@ void rootfs_init(void) {
     vfs_register_proc("/proc/cpuinfo",     proc_cpuinfo);
     vfs_register_proc("/proc/rtc",         proc_rtc);
     vfs_register_proc("/proc/filesystems", proc_filesystems);
+    vfs_register_proc("/proc/syscalls",    proc_syscalls);
+    vfs_register_proc("/proc/elf",         proc_elf);
 }

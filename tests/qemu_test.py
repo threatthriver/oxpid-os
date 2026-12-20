@@ -95,16 +95,44 @@ def main():
         "cat /proc/cpuinfo",
         "cat /proc/meminfo",
         "cat /proc/filesystems",
+        "cat /proc/syscalls",
+        "cat /proc/elf",
         "ps",
         "date",
         "syscall",
         "ring3",
+        "cat /tmp/ring3.txt",
+        "exec /bin/hello",
+        "exec /bin/sysinfo",
+        "whoami",
+        "hostname",
+        "uname -r",
+        "export GREETING=hello_oxpid",
+        "echo $GREETING",
+        "env",
+        "unset GREETING",
+        "sleep 20",
+        "which sysinfo",
+        "which ls",
+        "expr 6 * 7",
+        "seq 3",
+        "echo first > /tmp/redir.txt",
+        "echo second >> /tmp/redir.txt",
+        "cat /tmp/redir.txt",
         "mkdir /data",
         "write /data/note.txt hello oxpid",
         "append /data/note.txt second line",
         "cat /data/note.txt",
         "wc /data/note.txt",
         "ls /data",
+        "cp /data/note.txt /data/copy.txt",
+        "grep second /data/copy.txt",
+        "head -n 1 /data/copy.txt",
+        "tail -n 1 /data/copy.txt",
+        "mv /data/copy.txt /data/moved.txt",
+        "stat /data/moved.txt",
+        "hexdump /data/moved.txt",
+        "history",
         "write /data/persist.txt saved across reboot",
         "rm /data/note.txt",
         "sync",
@@ -120,17 +148,43 @@ def main():
     assert_contains("cpuinfo", m1["cat /proc/cpuinfo"], "vendor_id")
     assert_contains("meminfo", m1["cat /proc/meminfo"], "MemTotal:")
     assert_contains("filesystems", m1["cat /proc/filesystems"], "oxpidfs")
+    assert_contains("proc syscalls", m1["cat /proc/syscalls"], "158 SYS_yield")
+    assert_contains("proc elf", m1["cat /proc/elf"], "/bin/sysinfo")
     assert_contains("ps swapper", m1["ps"], "swapper/0")
     assert_contains("ps kworker", m1["ps"], "kworker/0")
     assert_contains("date IST", m1["date"], "IST")
     assert_contains("syscall write", m1["syscall"], "[int 0x80] SYS_write OK")
     assert_contains("syscall uname", m1["syscall"], "uname=OXPID oxpid 1.0.0-i686")
     assert_contains("ring3 enter+write", m1["ring3"], "[Ring 3] Hello from unprivileged user mode via int 0x80!")
+    assert_contains("ring3 open+read", m1["ring3"], "[Ring 3] Read /etc/os-release via SYS_open/SYS_read:")
+    assert_contains("ring3 file data", m1["ring3"], "PRETTY_NAME=\"OXPID OS 1.0.0\"")
     assert_contains("ring3 clean exit", m1["ring3"], "[Ring 0] Returned cleanly from Ring 3 (exit=0)")
+    assert_contains("ring3 file write", m1["cat /tmp/ring3.txt"], "written from ring3 via int 0x80")
+    assert_contains("elf32 exec load", m1["exec /bin/hello"], "[elf] Executing ELF32 @ 0xc00000")
+    assert_contains("elf32 ring3 write", m1["exec /bin/hello"], "[ELF32 Ring 3] Hello from standalone /bin/hello!")
+    assert_contains("elf32 clean exit", m1["exec /bin/hello"], "[Ring 0] Returned cleanly from Ring 3 (exit=42)")
+    assert_contains("elf32 sysinfo uname", m1["exec /bin/sysinfo"], "[ELF32 sysinfo] OXPID oxpid 1.0.0-i686")
+    assert_contains("elf32 sysinfo yield", m1["exec /bin/sysinfo"], "[ELF32 sysinfo] SYS_uptime + SYS_yield OK")
+    assert_contains("whoami", m1["whoami"], "root")
+    assert_contains("hostname", m1["hostname"], "oxpid")
+    assert_contains("uname -r", m1["uname -r"], "1.0.0-i686")
+    assert_contains("env expand", m1["echo $GREETING"], "hello_oxpid")
+    assert_contains("env list", m1["env"], "GREETING=hello_oxpid")
+    assert_contains("which elf", m1["which sysinfo"], "/bin/sysinfo (ELF32)")
+    assert_contains("which builtin", m1["which ls"], "ls: shell builtin")
+    assert_contains("expr mul", m1["expr 6 * 7"], "42")
+    assert_contains("seq", m1["seq 3"], "1\r\n2\r\n3")
+    assert_contains("redir write+append", m1["cat /tmp/redir.txt"], "first\r\nsecond")
     assert_contains("cat written file", m1["cat /data/note.txt"], "hello oxpid")
     assert_contains("cat appended line", m1["cat /data/note.txt"], "second line")
     assert_contains("wc", m1["wc /data/note.txt"], "2 4 ")
     assert_contains("ls /data", m1["ls /data"], "note.txt")
+    assert_contains("grep", m1["grep second /data/copy.txt"], "second line")
+    assert_contains("head -n 1", m1["head -n 1 /data/copy.txt"], "hello oxpid")
+    assert_contains("tail -n 1", m1["tail -n 1 /data/copy.txt"], "second line")
+    assert_contains("stat regular file", m1["stat /data/moved.txt"], "Type: regular file")
+    assert_contains("hexdump", m1["hexdump /data/moved.txt"], "0000  68 65 6c 6c 6f")
+    assert_contains("history", m1["history"], "cp /data/note.txt /data/copy.txt")
     assert_contains("sync ATA VFS", m1["sync"], "[ OK ] Synced VFS to ATA disk")
 
     print("\n=== Session 2: Reboot VFS Persistence Verification ===")
@@ -142,7 +196,7 @@ def main():
     assert_contains("dmesg ring buffer", m2["dmesg"], "Booting OXPID 1.0.0-i686")
 
     TEST_DISK.unlink(missing_ok=True)
-    print("\nALL OXPID OS v1.2 BASE OS TESTS PASSED!")
+    print("\nALL OXPID OS v1.8 BASE OS TESTS PASSED!")
 
 
 if __name__ == "__main__":
