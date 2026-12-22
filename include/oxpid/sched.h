@@ -26,6 +26,13 @@ struct task_struct {
     struct task_struct *next;
 };
 
+struct task_info {
+    uint32_t        pid;
+    enum task_state state;
+    uint32_t        cpu_ticks;
+    char            name[TASK_NAME_LEN];
+};
+
 void     sched_init(void);
 int      task_create(const char *name, void (*entry)(void));
 void     schedule(void);
@@ -33,6 +40,7 @@ void     sched_yield(void);
 void     sched_sleep_ms(uint32_t ms);
 void     sched_tick(void);
 void     sched_dump_tasks(void);
+size_t   sched_snapshot(struct task_info *out, size_t max_count);
 uint32_t sched_current_pid(void);
 
 #endif /* OXPID_SCHED_H */

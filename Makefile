@@ -34,6 +34,21 @@ C_SRCS   := arch/x86/gdt.c \
             drivers/ata.c \
             drivers/mouse.c \
             drivers/vbe.c \
+            gui/theme.c \
+            gui/gfx.c \
+            gui/text.c \
+            gui/wallpaper.c \
+            gui/icons.c \
+            gui/shell_ui.c \
+            gui/apps/app_system.c \
+            gui/apps/app_files.c \
+            gui/apps/app_tasks.c \
+            gui/apps/app_term.c \
+            gui/apps/app_logs.c \
+            gui/apps/app_calc.c \
+            gui/apps/app_notes.c \
+            gui/apps/app_clock.c \
+            gui/apps/app_settings.c \
             gui/desktop.c \
             kernel/kprintf.c \
             kernel/log.c \

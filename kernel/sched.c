@@ -166,6 +166,22 @@ void sched_sleep_ms(uint32_t ms) {
     schedule();
 }
 
+size_t sched_snapshot(struct task_info *out, size_t max_count) {
+    size_t n = 0;
+    for (size_t i = 0; i < MAX_TASKS && n < max_count; i++) {
+        struct task_struct *t = g_tasks[i];
+        if (t == NULL) {
+            continue;
+        }
+        out[n].pid = t->pid;
+        out[n].state = t->state;
+        out[n].cpu_ticks = t->cpu_ticks;
+        copy_name(out[n].name, t->name, TASK_NAME_LEN);
+        n++;
+    }
+    return n;
+}
+
 uint32_t sched_current_pid(void) {
     return g_current ? g_current->pid : 0;
 }
