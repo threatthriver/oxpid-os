@@ -2,7 +2,7 @@ ENTRY(_start)
 
 SECTIONS
 {
-    . = 0x00C00000;
+    . = 0x01C00000;
 
     .text ALIGN(4K) : { *(.text*) }
     .rodata ALIGN(4K) : { *(.rodata*) }

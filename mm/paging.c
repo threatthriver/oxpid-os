@@ -10,10 +10,10 @@
 #define PTE_USER     (1u << 2)
 
 /*
- * Identity-map the first 16 MiB (4 page tables x 1024 pages x 4 KiB).
- * Covers BIOS/VGA (0xB8000), kernel (1 MiB), heap (8 MiB), and DMA headroom.
+ * Identity-map the first 32 MiB (8 page tables x 1024 pages x 4 KiB).
+ * Covers BIOS/VGA (0xB8000), kernel (1 MiB), max 1920x1200 GUI buffers, and heap.
  */
-#define IDENTITY_TABLES 4u
+#define IDENTITY_TABLES 8u
 
 static uint32_t g_page_dir[1024]                     __attribute__((aligned(4096)));
 static uint32_t g_page_tables[IDENTITY_TABLES][1024] __attribute__((aligned(4096)));

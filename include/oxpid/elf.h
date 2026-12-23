@@ -16,9 +16,9 @@
 #define EM_386      3
 #define PT_LOAD     1
 
-#define USER_ELF_BASE  0x00C00000u
-#define USER_ELF_LIMIT 0x00F00000u
-#define USER_STACK_TOP 0x00E04000u
+#define USER_ELF_BASE  0x01C00000u
+#define USER_ELF_LIMIT 0x01F00000u
+#define USER_STACK_TOP 0x01E04000u
 #define USER_STACK_SZ  0x00004000u
 
 struct elf32_ehdr {

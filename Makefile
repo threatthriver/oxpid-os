@@ -34,6 +34,8 @@ C_SRCS   := arch/x86/gdt.c \
             drivers/ata.c \
             drivers/mouse.c \
             drivers/vbe.c \
+            drivers/rtl8139.c \
+            net/net.c \
             gui/theme.c \
             gui/gfx.c \
             gui/text.c \
@@ -111,12 +113,18 @@ $(DISK_IMG):
 
 disk: $(DISK_IMG)
 
+HOST_RES ?= $(shell python3 -c 'import re,subprocess; out=subprocess.check_output(["system_profiler","SPDisplaysDataType"],text=True); m=re.search(r"Resolution:\s*(\d+)\s*x\s*(\d+)(.*)",out); w,h,r=(int(m.group(1)),int(m.group(2)),m.group(3)) if m else (1280,800,""); w,h=(w//2,h//2) if ("Retina" in r or w>=2000) else (w,h); w=max(640,min(1920,(w//8)*8)); h=max(480,min(1200,(h//8)*8)); print(f"{w}x{h}")' 2>/dev/null || echo 1280x800)
+
 run: all
-	$(QEMU) -kernel $(KERNEL_BIN) -drive file=$(DISK_IMG),format=raw,index=0,media=disk \
+	@echo "Auto-detected display resolution: $(HOST_RES)"
+	$(QEMU) -kernel $(KERNEL_BIN) -append "res=$(HOST_RES)" \
+	        -drive file=$(DISK_IMG),format=raw,index=0,media=disk \
+	        -netdev user,id=n0 -device rtl8139,netdev=n0 \
 	        -display cocoa,zoom-to-fit=on -full-screen -serial stdio -m 64M
 
 run-serial: all
 	$(QEMU) -kernel $(KERNEL_BIN) -drive file=$(DISK_IMG),format=raw,index=0,media=disk \
+	        -netdev user,id=n0 -device rtl8139,netdev=n0 \
 	        -display none -serial stdio -m 64M
 
 test: all

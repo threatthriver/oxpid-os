@@ -1,5 +1,5 @@
 /*
- * OXPID OS v1.8 - Modular Desktop 2.0 Orchestrator (1024x768x32)
+ * OXPID OS v1.8 - Modular Desktop 2.0 Orchestrator (auto full-display x32)
  * Coordinates window z-order, input routing, dirty-frame rendering,
  * and launches all 9 modular apps under gui/apps/.
  */
@@ -9,9 +9,20 @@
 #include <oxpid/keyboard.h>
 #include <oxpid/timer.h>
 
-uint32_t g_backbuf[FB_WIDTH * FB_HEIGHT];
-uint32_t g_wallpaper[FB_WIDTH * FB_HEIGHT];
+uint32_t g_fb_width  = DEFAULT_FB_WIDTH;
+uint32_t g_fb_height = DEFAULT_FB_HEIGHT;
+uint32_t g_backbuf[MAX_FB_WIDTH * MAX_FB_HEIGHT];
+uint32_t g_wallpaper[MAX_FB_WIDTH * MAX_FB_HEIGHT];
 static uint32_t *g_fb = NULL;
+
+void gui_set_resolution(uint32_t width, uint32_t height) {
+    if (width < 640u) width = 640u;
+    if (height < 480u) height = 480u;
+    if (width > MAX_FB_WIDTH) width = MAX_FB_WIDTH;
+    if (height > MAX_FB_HEIGHT) height = MAX_FB_HEIGHT;
+    g_fb_width = width & ~7u;
+    g_fb_height = height & ~7u;
+}
 
 struct gui_win g_wins[WIN_COUNT] = {
     { "System - About OXPID OS", "System",   "Hardware info", 104,  48, 416, 404, 104,  48, 416, 404, true,  false, false, false, 0, 0, APP_SYS },
@@ -134,9 +145,13 @@ void oxpid_desktop_run(void) {
     bool prev_left = false;
     bool prev_right = false;
     int32_t prev_mx = -1, prev_my = -1;
+    int32_t drawn_mx = -1, drawn_my = -1;
+    int32_t drag_prev_x = 0, drag_prev_y = 0, drag_prev_id = -1;
     uint32_t prev_blink = 0xFFFFFFFFu;
     uint32_t prev_sec = 0xFFFFFFFFu;
-    bool dirty = true;
+    uint32_t last_scene_tick = 0;
+    bool scene_dirty = true;
+    bool cursor_dirty = false;
     g_desktop_running = true;
 
     while (g_desktop_running) {
@@ -151,7 +166,12 @@ void oxpid_desktop_run(void) {
 
         if (ms.x != prev_mx || ms.y != prev_my) {
             prev_mx = ms.x; prev_my = ms.y;
-            dirty = true;
+            cursor_dirty = true;
+            /* Only re-render full scene on hover inside interactive chrome */
+            if (g_start_open || g_ctx_open ||
+                ms.y >= dock_y() || ms.y <= TOPBAR_H || ms.x <= 92) {
+                scene_dirty = true;
+            }
         }
 
         uint32_t cur_sec = timer_seconds();
@@ -159,16 +179,16 @@ void oxpid_desktop_run(void) {
         if (cur_sec != prev_sec) {
             prev_sec = cur_sec;
             app_tasks_sample();
-            dirty = true;
+            scene_dirty = true;
         }
         if (cur_blink != prev_blink) {
             prev_blink = cur_blink;
             int top = gui_top_open_win();
-            if (top == APP_TERM || top == APP_NOTES) dirty = true;
+            if (top == APP_TERM || top == APP_NOTES) scene_dirty = true;
         }
 
         if (rclicked) {
-            dirty = true;
+            scene_dirty = true;
             g_start_open = false;
             g_ctx_x = ms.x;
             g_ctx_y = ms.y;
@@ -180,7 +200,7 @@ void oxpid_desktop_run(void) {
         }
 
         if (clicked) {
-            dirty = true;
+            scene_dirty = true;
             bool handled = handle_ctx_menu_click(ms.x, ms.y);
             if (!handled) handled = handle_start_menu_click(ms.x, ms.y);
             if (!handled) handled = handle_dock_click(ms.x, ms.y);
@@ -209,7 +229,8 @@ void oxpid_desktop_run(void) {
 
         if (released) {
             for (int i = 0; i < WIN_COUNT; i++) g_wins[i].dragging = false;
-            dirty = true;
+            drag_prev_id = -1;
+            scene_dirty = true;
         }
 
         for (int i = 0; i < WIN_COUNT; i++) {
@@ -223,14 +244,14 @@ void oxpid_desktop_run(void) {
                 if (nx != g_wins[i].x || ny != g_wins[i].y) {
                     g_wins[i].x = nx;
                     g_wins[i].y = ny;
-                    dirty = true;
+                    scene_dirty = true;
                 }
             }
         }
 
         char kc;
         while (keyboard_try_getchar(&kc)) {
-            dirty = true;
+            scene_dirty = true;
             if (kc == 27) {
                 if (g_ctx_open) g_ctx_open = false;
                 else if (g_start_open) g_start_open = false;
@@ -252,8 +273,12 @@ void oxpid_desktop_run(void) {
             }
         }
 
-        if (dirty) {
-            dirty = false;
+        uint32_t now = timer_ticks();
+        if (scene_dirty && (drawn_mx < 0 || clicked || released || (now - last_scene_tick) >= 2u)) {
+            int32_t old_x = drawn_mx, old_y = drawn_my;
+            scene_dirty = false;
+            cursor_dirty = false;
+            last_scene_tick = now;
             int focused = gui_top_open_win();
             memcpy32(g_backbuf, g_wallpaper, FB_WIDTH * FB_HEIGHT);
             draw_desktop_icons(ms.x, ms.y);
@@ -265,8 +290,45 @@ void oxpid_desktop_run(void) {
             draw_start_menu(ms.x, ms.y);
             draw_dock_and_tray(ms.x, ms.y);
             draw_ctx_menu(ms.x, ms.y);
-            draw_cursor(ms.x, ms.y);
-            memcpy32(g_fb, g_backbuf, FB_WIDTH * FB_HEIGHT);
+            /* Keep g_backbuf clean (cursor-free) for fast cursor overlay blits */
+            if (old_x >= 0 && !clicked && !released && !g_start_open && !g_ctx_open) {
+                /* If dragging a single window, only blit the dirty cursor + window region */
+                int drag_id = -1;
+                for (int i = 0; i < WIN_COUNT; i++) {
+                    if (g_wins[i].dragging) { drag_id = i; break; }
+                }
+                if (drag_id >= 0) {
+                    struct gui_win *dw = &g_wins[drag_id];
+                    int32_t pad = 16;
+                    if (drag_prev_id == drag_id) {
+                        int32_t ux0 = (drag_prev_x < dw->x ? drag_prev_x : dw->x) - pad;
+                        int32_t uy0 = (drag_prev_y < dw->y ? drag_prev_y : dw->y) - pad;
+                        int32_t ux1 = (drag_prev_x > dw->x ? drag_prev_x : dw->x) + dw->w + pad;
+                        int32_t uy1 = (drag_prev_y > dw->y ? drag_prev_y : dw->y) + dw->h + pad;
+                        restore_rect_to_fb(g_fb, ux0, uy0, ux1 - ux0, uy1 - uy0);
+                    } else {
+                        memcpy32(g_fb, g_backbuf, FB_WIDTH * FB_HEIGHT);
+                    }
+                    restore_rect_to_fb(g_fb, old_x, old_y, 14, 21);
+                    drag_prev_id = drag_id;
+                    drag_prev_x = dw->x;
+                    drag_prev_y = dw->y;
+                } else {
+                    drag_prev_id = -1;
+                    memcpy32(g_fb, g_backbuf, FB_WIDTH * FB_HEIGHT);
+                }
+            } else {
+                memcpy32(g_fb, g_backbuf, FB_WIDTH * FB_HEIGHT);
+            }
+            draw_cursor_to_fb(g_fb, ms.x, ms.y);
+            drawn_mx = ms.x;
+            drawn_my = ms.y;
+        } else if (cursor_dirty && drawn_mx >= 0) {
+            cursor_dirty = false;
+            restore_rect_to_fb(g_fb, drawn_mx, drawn_my, 14, 21);
+            draw_cursor_to_fb(g_fb, ms.x, ms.y);
+            drawn_mx = ms.x;
+            drawn_my = ms.y;
         }
 
         __asm__ volatile ("hlt");

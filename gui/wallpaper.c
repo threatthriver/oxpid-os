@@ -34,16 +34,16 @@ void gui_build_wallpaper(int id) {
             if (id == WALL_MIDNIGHT) {
                 uint32_t base = lerp_rgb(0x060B18u, 0x0F1E3Du, ty);
                 base = lerp_rgb(base, 0x131630u, tx / 3u);
-                col = add_rgb_scaled(base, 0x0EA5E9u, (radial_falloff(x, y, 520, 390, 440) * 145u) / 255u);
-                col = add_rgb_scaled(col,  0x6366F1u, (radial_falloff(x, y, 270, 260, 340) * 115u) / 255u);
-                col = add_rgb_scaled(col,  0x22D3EEu, (radial_falloff(x, y, 640, 420, 240) * 95u)  / 255u);
-                col = add_rgb_scaled(col,  0xEC4899u, (radial_falloff(x, y, 790, 170, 290) * 58u)  / 255u);
+                col = add_rgb_scaled(base, 0x0EA5E9u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 2, (int32_t)FB_HEIGHT / 2, 500) * 145u) / 255u);
+                col = add_rgb_scaled(col,  0x6366F1u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 4, (int32_t)FB_HEIGHT / 3, 380) * 115u) / 255u);
+                col = add_rgb_scaled(col,  0x22D3EEu, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 5) / 8, (int32_t)FB_HEIGHT / 2 + 20, 280) * 95u)  / 255u);
+                col = add_rgb_scaled(col,  0xEC4899u, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 3) / 4, (int32_t)FB_HEIGHT / 4, 320) * 58u)  / 255u);
 
-                int32_t dx = x - 512;
-                int32_t dy = (y - 430) * 2;
+                int32_t dx = x - (int32_t)(FB_WIDTH / 2);
+                int32_t dy = (y - ((int32_t)FB_HEIGHT * 56) / 100) * 2;
                 int32_t ring = dx * dx + dy * dy;
-                int32_t r_min = 210 * 210;
-                int32_t r_max = 290 * 290;
+                int32_t r_min = 240 * 240;
+                int32_t r_max = 330 * 330;
                 if (ring > r_min && ring < r_max) {
                     int32_t mid = (r_min + r_max) / 2;
                     int32_t half = (r_max - r_min) / 2;
@@ -55,11 +55,11 @@ void gui_build_wallpaper(int id) {
                 }
             } else if (id == WALL_AURORA) {
                 uint32_t base = lerp_rgb(0x040B14u, 0x091A28u, ty);
-                col = add_rgb_scaled(base, 0x10B981u, (radial_falloff(x, y, 360, 280, 420) * 135u) / 255u);
-                col = add_rgb_scaled(col,  0x06B6D4u, (radial_falloff(x, y, 660, 320, 390) * 130u) / 255u);
-                col = add_rgb_scaled(col,  0x8B5CF6u, (radial_falloff(x, y, 820, 190, 340) * 105u) / 255u);
-                col = add_rgb_scaled(col,  0x34D399u, (radial_falloff(x, y, 500, 490, 280) * 85u)  / 255u);
-                int32_t wave = (x / 2) + ((x * x) / 3600);
+                col = add_rgb_scaled(base, 0x10B981u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 3, (int32_t)FB_HEIGHT / 3, 460) * 135u) / 255u);
+                col = add_rgb_scaled(col,  0x06B6D4u, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 2) / 3, ((int32_t)FB_HEIGHT * 2) / 5, 420) * 130u) / 255u);
+                col = add_rgb_scaled(col,  0x8B5CF6u, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 4) / 5, (int32_t)FB_HEIGHT / 4, 380) * 105u) / 255u);
+                col = add_rgb_scaled(col,  0x34D399u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 2, ((int32_t)FB_HEIGHT * 2) / 3, 320) * 85u)  / 255u);
+                int32_t wave = (x / 2) + ((x * x) / 4200);
                 int32_t dist = y - (180 + (wave % 260) - 100);
                 if (dist < 0) dist = -dist;
                 if (dist < 90) {
@@ -67,7 +67,7 @@ void gui_build_wallpaper(int id) {
                     if (band > 255u) band = 255u;
                     col = add_rgb_scaled(col, 0x2DD4BFu, (band * 55u) / 255u);
                 }
-                if (y < 460) {
+                if (y < ((int32_t)FB_HEIGHT * 3) / 5) {
                     seed = seed * 1664525u + 1013904223u;
                     if ((seed & 0x1FFFu) == 0u) {
                         col = add_rgb_scaled(col, 0xFFFFFFu, 140u + (seed >> 26));
@@ -76,20 +76,20 @@ void gui_build_wallpaper(int id) {
             } else if (id == WALL_HORIZON) {
                 uint32_t base = lerp_rgb(0xDCEBFFu, 0x7FB4EEu, ty);
                 base = lerp_rgb(base, 0xC9D8FAu, tx / 3u);
-                col = add_rgb_scaled(base, 0xFFFFFFu, (radial_falloff(x, y, 512, 340, 420) * 90u) / 255u);
-                col = add_rgb_scaled(col,  0x38BDF8u, (radial_falloff(x, y, 420, 420, 320) * 75u) / 255u);
-                col = add_rgb_scaled(col,  0xA78BFAu, (radial_falloff(x, y, 650, 290, 290) * 65u) / 255u);
-                col = add_rgb_scaled(col,  0xFBCFE8u, (radial_falloff(x, y, 220, 180, 300) * 48u) / 255u);
+                col = add_rgb_scaled(base, 0xFFFFFFu, (radial_falloff(x, y, (int32_t)FB_WIDTH / 2, ((int32_t)FB_HEIGHT * 4) / 9, 460) * 90u) / 255u);
+                col = add_rgb_scaled(col,  0x38BDF8u, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 2) / 5, ((int32_t)FB_HEIGHT * 5) / 9, 360) * 75u) / 255u);
+                col = add_rgb_scaled(col,  0xA78BFAu, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 2) / 3, ((int32_t)FB_HEIGHT * 3) / 8, 320) * 65u) / 255u);
+                col = add_rgb_scaled(col,  0xFBCFE8u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 5, (int32_t)FB_HEIGHT / 4, 340) * 48u) / 255u);
             } else {
                 /* Solar Dusk: warm plum/indigo twilight + golden sun halo */
                 uint32_t base = lerp_rgb(0x160B24u, 0x2E1438u, ty);
                 base = lerp_rgb(base, 0x1A0F2Cu, tx / 2u);
-                col = add_rgb_scaled(base, 0xF97316u, (radial_falloff(x, y, 520, 460, 420) * 155u) / 255u);
-                col = add_rgb_scaled(col,  0xEC4899u, (radial_falloff(x, y, 320, 340, 360) * 120u) / 255u);
-                col = add_rgb_scaled(col,  0xFBBF24u, (radial_falloff(x, y, 520, 470, 180) * 120u) / 255u);
-                col = add_rgb_scaled(col,  0x8B5CF6u, (radial_falloff(x, y, 790, 220, 320) * 85u)  / 255u);
+                col = add_rgb_scaled(base, 0xF97316u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 2, ((int32_t)FB_HEIGHT * 3) / 5, 460) * 155u) / 255u);
+                col = add_rgb_scaled(col,  0xEC4899u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 3, ((int32_t)FB_HEIGHT * 4) / 9, 400) * 120u) / 255u);
+                col = add_rgb_scaled(col,  0xFBBF24u, (radial_falloff(x, y, (int32_t)FB_WIDTH / 2, ((int32_t)FB_HEIGHT * 6) / 10, 210) * 120u) / 255u);
+                col = add_rgb_scaled(col,  0x8B5CF6u, (radial_falloff(x, y, ((int32_t)FB_WIDTH * 3) / 4, ((int32_t)FB_HEIGHT * 2) / 7, 360) * 85u)  / 255u);
                 /* Layered horizon mountain silhouettes */
-                int32_t h1 = 560 + ((x * 7) % 120 > 60 ? 60 - ((x * 7) % 60) : ((x * 7) % 60)) / 3;
+                int32_t h1 = ((int32_t)FB_HEIGHT * 73) / 100 + ((x * 7) % 120 > 60 ? 60 - ((x * 7) % 60) : ((x * 7) % 60)) / 3;
                 if (y > h1) col = lerp_rgb(col, 0x0F081Au, 180u);
             }
 

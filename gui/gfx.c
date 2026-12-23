@@ -9,6 +9,29 @@ void memcpy32(uint32_t *dst, const uint32_t *src, uint32_t count) {
     );
 }
 
+void memset32(uint32_t *dst, uint32_t value, uint32_t count) {
+    __asm__ volatile (
+        "rep stosl"
+        : "+D"(dst), "+c"(count)
+        : "a"(value)
+        : "memory"
+    );
+}
+
+void restore_rect_to_fb(uint32_t *fb, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (!fb || w <= 0 || h <= 0) return;
+    int32_t x0 = (x < 0) ? 0 : x;
+    int32_t y0 = (y < 0) ? 0 : y;
+    int32_t x1 = (x + w > (int32_t)FB_WIDTH) ? (int32_t)FB_WIDTH : (x + w);
+    int32_t y1 = (y + h > (int32_t)FB_HEIGHT) ? (int32_t)FB_HEIGHT : (y + h);
+    if (x0 >= x1 || y0 >= y1) return;
+    uint32_t span = (uint32_t)(x1 - x0);
+    for (int32_t py = y0; py < y1; py++) {
+        uint32_t off = (uint32_t)(py * (int32_t)FB_WIDTH + x0);
+        memcpy32(fb + off, g_backbuf + off, span);
+    }
+}
+
 void put_px(int32_t x, int32_t y, uint32_t color) {
     if (x >= 0 && y >= 0 && x < (int32_t)FB_WIDTH && y < (int32_t)FB_HEIGHT) {
         g_backbuf[y * (int32_t)FB_WIDTH + x] = color;
@@ -29,11 +52,10 @@ void fill_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color) {
     int32_t y0 = (y < 0) ? 0 : y;
     int32_t x1 = (x + w > (int32_t)FB_WIDTH) ? (int32_t)FB_WIDTH : (x + w);
     int32_t y1 = (y + h > (int32_t)FB_HEIGHT) ? (int32_t)FB_HEIGHT : (y + h);
+    if (x0 >= x1 || y0 >= y1) return;
+    uint32_t span = (uint32_t)(x1 - x0);
     for (int32_t py = y0; py < y1; py++) {
-        uint32_t *row = &g_backbuf[py * (int32_t)FB_WIDTH];
-        for (int32_t px = x0; px < x1; px++) {
-            row[px] = color;
-        }
+        memset32(&g_backbuf[py * (int32_t)FB_WIDTH + x0], color, span);
     }
 }
 
@@ -47,10 +69,25 @@ void fill_rect_alpha(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color,
     int32_t y0 = (y < 0) ? 0 : y;
     int32_t x1 = (x + w > (int32_t)FB_WIDTH) ? (int32_t)FB_WIDTH : (x + w);
     int32_t y1 = (y + h > (int32_t)FB_HEIGHT) ? (int32_t)FB_HEIGHT : (y + h);
+    if (x0 >= x1 || y0 >= y1) return;
+
+    uint32_t a = alpha;
+    uint32_t inv = 255u - a;
+    uint32_t sr = ((color >> 16) & 0xFFu) * a + 128u;
+    uint32_t sg = ((color >> 8)  & 0xFFu) * a + 128u;
+    uint32_t sb = ( color        & 0xFFu) * a + 128u;
+
     for (int32_t py = y0; py < y1; py++) {
         uint32_t *row = &g_backbuf[py * (int32_t)FB_WIDTH];
         for (int32_t px = x0; px < x1; px++) {
-            row[px] = blend_pixel(row[px], color, alpha);
+            uint32_t dst = row[px];
+            uint32_t r = sr + ((dst >> 16) & 0xFFu) * inv;
+            uint32_t g = sg + ((dst >> 8)  & 0xFFu) * inv;
+            uint32_t b = sb + ( dst        & 0xFFu) * inv;
+            r = (r + (r >> 8)) >> 8;
+            g = (g + (g >> 8)) >> 8;
+            b = (b + (b >> 8)) >> 8;
+            row[px] = (r << 16) | (g << 8) | b;
         }
     }
 }

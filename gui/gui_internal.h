@@ -80,8 +80,8 @@ struct gui_win {
 };
 
 /* Global framebuffer & state shared across GUI modules */
-extern uint32_t g_backbuf[FB_WIDTH * FB_HEIGHT];
-extern uint32_t g_wallpaper[FB_WIDTH * FB_HEIGHT];
+extern uint32_t g_backbuf[MAX_FB_WIDTH * MAX_FB_HEIGHT];
+extern uint32_t g_wallpaper[MAX_FB_WIDTH * MAX_FB_HEIGHT];
 extern const struct ui_theme *g_theme;
 extern int g_theme_id;
 extern int g_wall_id;
@@ -105,6 +105,8 @@ uint32_t lerp_rgb(uint32_t a, uint32_t b, uint32_t t255);
 
 /* gfx.c */
 void memcpy32(uint32_t *dst, const uint32_t *src, uint32_t count);
+void memset32(uint32_t *dst, uint32_t value, uint32_t count);
+void restore_rect_to_fb(uint32_t *fb, int32_t x, int32_t y, int32_t w, int32_t h);
 void put_px(int32_t x, int32_t y, uint32_t color);
 void put_px_alpha(int32_t x, int32_t y, uint32_t color, uint8_t alpha);
 void fill_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color);
@@ -147,7 +149,7 @@ const char *gui_wallpaper_name(int id);
 void draw_oxpid_logo(int32_t x, int32_t y, int32_t sz, uint32_t c1, uint32_t c2);
 void draw_app_icon(int id, int32_t x, int32_t y, int32_t sz);
 void draw_theme_icon(int32_t cx, int32_t cy, bool dark, uint32_t color);
-void draw_cursor(int32_t mx, int32_t my);
+void draw_cursor_to_fb(uint32_t *fb, int32_t mx, int32_t my);
 
 /* desktop.c window management helpers */
 void gui_bring_to_front(int id);

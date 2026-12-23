@@ -3,6 +3,7 @@
 #include <oxpid/timer.h>
 #include <oxpid/cpuid.h>
 #include <oxpid/rtc.h>
+#include <oxpid/net.h>
 #include <oxpid/string.h>
 
 static void append_str(char *buf, size_t max_len, size_t *pos, const char *s) {
@@ -141,10 +142,34 @@ static int proc_syscalls(char *buf, size_t max_len) {
 static int proc_elf(char *buf, size_t max_len) {
     size_t pos = 0;
     append_str(buf, max_len, &pos,
-               "base:   0x00C00000\n"
-               "limit:  0x00F00000\n"
-               "stack:  0x00E04000 (16 KiB)\n"
+               "base:   0x01C00000\n"
+               "limit:  0x01F00000\n"
+               "stack:  0x01E04000 (16 KiB)\n"
                "bins:   /bin/hello /bin/sysinfo\n");
+    return (int)pos;
+}
+
+static int proc_net(char *buf, size_t max_len) {
+    struct net_stats ns;
+    char mac_s[18];
+    size_t pos = 0;
+
+    net_get_stats(&ns);
+    net_format_mac(ns.mac, mac_s);
+
+    append_str(buf, max_len, &pos, "iface   : eth0 (rtl8139)\nstatus  : ");
+    append_str(buf, max_len, &pos, ns.up ? "UP\n" : "DOWN\n");
+    append_str(buf, max_len, &pos, "mac     : ");
+    append_str(buf, max_len, &pos, mac_s);
+    append_str(buf, max_len, &pos, "\nrx_pkts : ");
+    append_uint(buf, max_len, &pos, ns.rx_packets);
+    append_str(buf, max_len, &pos, "\ntx_pkts : ");
+    append_uint(buf, max_len, &pos, ns.tx_packets);
+    append_str(buf, max_len, &pos, "\narp_seen: ");
+    append_uint(buf, max_len, &pos, ns.arp_seen);
+    append_str(buf, max_len, &pos, "\nip_seen : ");
+    append_uint(buf, max_len, &pos, ns.ip_seen);
+    append_str(buf, max_len, &pos, "\n");
     return (int)pos;
 }
 
@@ -177,4 +202,5 @@ void rootfs_init(void) {
     vfs_register_proc("/proc/filesystems", proc_filesystems);
     vfs_register_proc("/proc/syscalls",    proc_syscalls);
     vfs_register_proc("/proc/elf",         proc_elf);
+    vfs_register_proc("/proc/net",         proc_net);
 }

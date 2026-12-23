@@ -159,19 +159,33 @@ void draw_theme_icon(int32_t cx, int32_t cy, bool dark, uint32_t color) {
     }
 }
 
-void draw_cursor(int32_t mx, int32_t my) {
+void draw_cursor_to_fb(uint32_t *fb, int32_t mx, int32_t my) {
+    if (!fb) return;
+    int32_t fw = (int32_t)FB_WIDTH;
+    int32_t fh = (int32_t)FB_HEIGHT;
     for (int row = 0; row < 18; row++) {
+        int32_t sy = my + row + 2;
+        if (sy < 0 || sy >= fh) continue;
         for (int col = 0; col < 12; col++) {
             if (CURSOR_BMP[row][col] != '.') {
-                put_px_alpha(mx + col + 1, my + row + 2, 0x020617u, 90);
+                int32_t sx = mx + col + 1;
+                if (sx >= 0 && sx < fw) {
+                    int32_t idx = sy * fw + sx;
+                    fb[idx] = blend_pixel(g_backbuf[idx], 0x020617u, 90);
+                }
             }
         }
     }
     for (int row = 0; row < 18; row++) {
+        int32_t py = my + row;
+        if (py < 0 || py >= fh) continue;
         for (int col = 0; col < 12; col++) {
             char ch = CURSOR_BMP[row][col];
-            if (ch == 'X') put_px(mx + col, my + row, 0x020617u);
-            else if (ch == 'O') put_px(mx + col, my + row, 0xFFFFFFu);
+            int32_t px = mx + col;
+            if (px >= 0 && px < fw) {
+                if (ch == 'X') fb[py * fw + px] = 0x020617u;
+                else if (ch == 'O') fb[py * fw + px] = 0xFFFFFFu;
+            }
         }
     }
 }

@@ -727,7 +727,7 @@ static void run_command(char *line) {
     } else if (strcmp(argv[0], "clear") == 0) {
         vga_clear();
     } else if (strcmp(argv[0], "gui") == 0) {
-        kprintf("Starting OXPID OS Desktop (1024x768x32)...\n");
+        kprintf("Starting OXPID OS Desktop (%ux%ux32)...\n", g_fb_width, g_fb_height);
         oxpid_desktop_run();
         vga_init();
         kprintf("Exited desktop.\n");

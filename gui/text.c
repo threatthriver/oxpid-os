@@ -42,6 +42,25 @@ void int_to_str(int32_t v, char *out) {
 void draw_char(int32_t x, int32_t y, char c, uint32_t color, int scale) {
     if (c < 32 || c > 126) return;
     const uint8_t *glyph = FONT8X8[c - 32];
+    if (scale == 1) {
+        int32_t fw = (int32_t)FB_WIDTH;
+        int32_t fh = (int32_t)FB_HEIGHT;
+        if (x + 8 <= 0 || y + 8 <= 0 || x >= fw || y >= fh) return;
+        for (int row = 0; row < 8; row++) {
+            uint8_t bits = glyph[row];
+            if (!bits) continue;
+            int32_t py = y + row;
+            if (py < 0 || py >= fh) continue;
+            uint32_t *dst = &g_backbuf[py * fw];
+            for (int col = 0; col < 8; col++) {
+                if (bits & (1u << col)) {
+                    int32_t px = x + col;
+                    if (px >= 0 && px < fw) dst[px] = color;
+                }
+            }
+        }
+        return;
+    }
     for (int row = 0; row < 8; row++) {
         uint8_t bits = glyph[row];
         if (!bits) continue;

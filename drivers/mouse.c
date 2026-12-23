@@ -2,9 +2,9 @@
 #include <oxpid/arch.h>
 #include <oxpid/io.h>
 
-static volatile struct mouse_state g_mouse = {512, 384, false, false, false};
-static int32_t g_max_w = 1024;
-static int32_t g_max_h = 768;
+static volatile struct mouse_state g_mouse = {640, 400, false, false, false};
+static int32_t g_max_w = 1280;
+static int32_t g_max_h = 800;
 static uint8_t g_cycle = 0;
 static int8_t  g_packet[3];
 

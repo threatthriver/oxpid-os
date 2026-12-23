@@ -155,10 +155,14 @@ uint32_t make_rgb(uint32_t r, uint32_t g, uint32_t b) {
 uint32_t blend_pixel(uint32_t dst, uint32_t src, uint8_t alpha) {
     if (alpha == 255u) return src;
     if (alpha == 0u) return dst;
-    uint32_t inv = 255u - alpha;
-    uint32_t r = (((src >> 16) & 0xFFu) * alpha + ((dst >> 16) & 0xFFu) * inv + 127u) / 255u;
-    uint32_t g = (((src >> 8)  & 0xFFu) * alpha + ((dst >> 8)  & 0xFFu) * inv + 127u) / 255u;
-    uint32_t b = (( src        & 0xFFu) * alpha + ( dst        & 0xFFu) * inv + 127u) / 255u;
+    uint32_t a = alpha;
+    uint32_t inv = 255u - a;
+    uint32_t r = ((src >> 16) & 0xFFu) * a + ((dst >> 16) & 0xFFu) * inv + 128u;
+    uint32_t g = ((src >> 8)  & 0xFFu) * a + ((dst >> 8)  & 0xFFu) * inv + 128u;
+    uint32_t b = ( src        & 0xFFu) * a + ( dst        & 0xFFu) * inv + 128u;
+    r = (r + (r >> 8)) >> 8;
+    g = (g + (g >> 8)) >> 8;
+    b = (b + (b >> 8)) >> 8;
     return (r << 16) | (g << 8) | b;
 }
 
